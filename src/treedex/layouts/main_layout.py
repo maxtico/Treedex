@@ -1,6 +1,6 @@
 from dash import dcc, html
 from ete4.dashview import DEFAULT_SHAPE, make_tree_view_config
-from ..data_manager import make_dataset
+from ..data_manager import make_dataset, dashboard_records
 from .tree_layout import tree_layout
 from .dashboard_layout import dashboard_layout
 from .control_panel import top_control_panel, plot_stores
@@ -33,6 +33,7 @@ def make_layout(df_table, f_tree, initial_shape=DEFAULT_SHAPE):
     return html.Div(
         children=[
             dcc.Store(id="dataset-store", data=dataset),
+            dcc.Store(id="dashboard-data", data=dashboard_records(dataset)[0]),
             dcc.Store(id="dataset-schema", data=dataset["columns"] if dataset else []),
             dcc.Store(
                 id="tree-view-config",
@@ -59,7 +60,7 @@ def make_layout(df_table, f_tree, initial_shape=DEFAULT_SHAPE):
                             "aria-valuenow": "35",
                         },
                     ),
-                    dashboard_layout(df_table),
+                    dashboard_layout(),
                 ],
                 className="treedex-workspace",
             ),

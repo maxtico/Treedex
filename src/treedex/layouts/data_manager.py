@@ -1,6 +1,7 @@
 """Persistent workspace for inspecting and documenting the active dataset."""
 from dash import dash_table, dcc, html
 from ..data_manager import TYPES, ROLES
+from .data_preview import data_preview_layout
 
 
 def editor(component_id, columns, dropdown=None):
@@ -24,30 +25,38 @@ def data_manager_layout():
         html.P("Inspect and document the active dataset. Uploading a file replaces it."),
         html.Div(id="data-manager-empty", children="No dataset loaded. Use Data → Upload data to get started."),
         html.Div(id="data-manager-status", role="status"),
-        dcc.Tabs(id="data-manager-tab", value="overview", children=[
-            dcc.Tab(label=label, value=value) for value, label in
+        dcc.Tabs(id="data-manager-tab", value="overview", mobile_breakpoint=0,
+                 className="data-manager-tabs", parent_className="data-manager-tabs-container", children=[
+            dcc.Tab(label=label, value=value, className="data-manager-nav-tab",
+                    selected_className="data-manager-nav-tab--selected") for value, label in
             (("overview", "Overview"), ("preview", "Data Preview"), ("metadata", "Metadata"), ("columns", "Columns"))
         ]),
         html.Div([
-            html.H3(id="data-manager-name"), html.Div(id="data-manager-summary", className="data-manager-summary"),
-            html.P(id="data-manager-association"),
-            html.Label("Dataset name", htmlFor="dataset-name-input"),
-            dcc.Input(id="dataset-name-input", type="text", maxLength=200),
-            html.Button("Rename dataset", id="rename-dataset"),
-            dcc.ConfirmDialogProvider(html.Button("Delete dataset", className="data-manager-danger"),
-                id="delete-dataset", message="Delete the active dataset and its metadata? This clears linked plots and selections."),
-        ], id="data-manager-overview", className="data-manager-tab"),
-        html.Div([
-            html.Label("Search all columns (literal text)", htmlFor="data-preview-search"),
-            dcc.Input(id="data-preview-search", type="search", debounce=True, placeholder="Filter rows…"),
-            html.Label("Visible preview columns", htmlFor="data-preview-visible"),
-            dcc.Dropdown(id="data-preview-visible", multi=True),
-            html.P(id="data-preview-count"),
-            dash_table.DataTable(id="data-preview-table", data=[], columns=[], page_current=0,
-                page_size=50, page_action="custom", page_count=1, sort_action="custom", sort_mode="multi", sort_by=[],
-                style_table={"overflowX": "auto"}, style_cell={"textAlign": "left", "padding": "8px", "maxWidth": "260px",
-                    "overflow": "hidden", "textOverflow": "ellipsis"}),
-        ], id="data-manager-preview", className="data-manager-tab", style={"display": "none"}),
+            html.Div([
+                html.Span("ACTIVE DATASET", className="overview-eyebrow"),
+                html.H3(id="data-manager-name"),
+            ], className="overview-heading"),
+            html.Div(id="data-manager-summary", className="overview-stats", role="group",
+                     **{"aria-label": "Dataset statistics"}),
+            html.Div([
+                html.H4("Tree association"),
+                html.Span("How your dataset connects to the phylogeny"),
+            ], className="overview-section-heading"),
+            html.Div(id="data-manager-association", className="overview-stats", role="group",
+                     **{"aria-label": "Tree association statistics"}),
+            html.Div([
+                html.Div([
+                    html.Label("Dataset name", htmlFor="dataset-name-input"),
+                    html.Div([
+                        dcc.Input(id="dataset-name-input", type="text", maxLength=200),
+                        html.Button("Rename dataset", id="rename-dataset", className="upload-data-button"),
+                    ], className="overview-rename"),
+                ], className="overview-settings__name"),
+                dcc.ConfirmDialogProvider(html.Button("Delete dataset", className="data-manager-danger"),
+                    id="delete-dataset", message="Delete the active dataset and its metadata? This clears linked plots and selections."),
+            ], className="overview-settings"),
+        ], id="data-manager-overview", className="data-manager-tab data-overview"),
+        data_preview_layout(),
         html.Div([
             html.P('Describe variables and encode value definitions as JSON, e.g. {"0": "Absent", "1": "Present"}.'),
             editor("data-metadata-editor", [

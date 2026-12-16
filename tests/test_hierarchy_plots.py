@@ -268,7 +268,7 @@ class HierarchyCallbackTests(HierarchyFixture, unittest.TestCase):
         for kind in HIERARCHY_PLOT_TYPES:
             props = {
                 ('build-hierarchy-plot', 'n_clicks'): 1, ('selected-species', 'data'): [],
-                ('plot-type-selector', 'value'): kind, ('species-table', 'data'): self.frame.to_dict('records'),
+                ('plot-type-selector', 'value'): kind, ('dashboard-data', 'data'): self.frame.to_dict('records'),
                 ('hierarchy-options-store', 'data'): {kind: {'path': ['Order', 'Species']}},
             }
             response = client.post('/_dash-update-component', json={

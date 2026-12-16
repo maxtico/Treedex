@@ -1,8 +1,9 @@
 """Dash wiring for the active dataset; all mutations use one store writer."""
 import json
+from .layouts.data_overview import overview_cards
 from dash import Input, Output, State, ctx, dcc, no_update
 from .data_manager import (apply_columns, apply_metadata, association, dashboard_records,
-                           dataset_frame, parse_upload, preview, remap_plot_options)
+                           dataset_frame, parse_upload, preview, remap_plot_options, FILTER_OPERATORS)
 
 
 def register_data_callbacks(app, tree):
@@ -87,34 +88,95 @@ def register_data_callbacks(app, tree):
                      "unique": int(frame[c['name']].nunique())} for c in columns]
         choices = [{"label": c["name"], "value": c["id"]} for c in columns]
         table_cols = [{"name": c["name"], "id": c["name"]} for c in columns]
-        summary = f"{len(frame):,} rows · {len(columns)} columns · {int(frame.isna().sum().sum()):,} missing values"
-        return ({"display": "none"}, dataset["name"], summary, association(dataset, leaves), dataset["name"],
+        summary, tree_stats = overview_cards(dataset, frame, leaves, tree_loaded=tree is not None)
+        return ({"display": "none"}, dataset["name"], summary, tree_stats, dataset["name"],
                 metadata, columns, choices, dataset["primary_key"], choices, dataset["tree_key"], table_cols,
                 [{"label": c["name"], "value": c["name"]} for c in columns],
                 [c["name"] for c in columns if c["visible"]])
 
+    @app.callback(Output("data-filter-column", "options"), Output("data-filter-column", "value"),
+                  Input("dataset-store", "data"), State("data-filter-column", "value"))
+    def preview_filter_columns(dataset, current):
+        options = [{"label": c["name"], "value": c["id"]} for c in (dataset or {}).get("columns", [])]
+        valid = {o["value"] for o in options}
+        return options, current if current in valid else (options[0]["value"] if options else None)
+
+    @app.callback(Output("data-filter-operator", "options"), Output("data-filter-operator", "value"),
+                  Input("data-filter-column", "value"), Input("dataset-store", "data"), State("data-filter-operator", "value"))
+    def preview_filter_conditions(column, dataset, current):
+        dtype = next((c["dtype"] for c in (dataset or {}).get("columns", []) if c["id"] == column), None)
+        options = [{"label": label, "value": key} for key, label in FILTER_OPERATORS.items()
+                   if key not in ("gt", "lt") or dtype in ("integer", "number", "datetime")]
+        return options, current if current in {o["value"] for o in options} else "contains"
+
+    @app.callback(Output("data-filter-value", "disabled"), Input("data-filter-operator", "value"))
+    def disable_filter_value(operator):
+        return operator in ("missing", "present")
+
+    @app.callback(Output("data-preview-filter", "data"), Output("data-filter-status", "children"),
+                  Output("data-filter-value", "value"),
+                  Input("apply-preview-filter", "n_clicks"), Input("clear-preview-filter", "n_clicks"),
+                  Input("dataset-store", "data"), State("data-filter-column", "value"),
+                  State("data-filter-operator", "value"), State("data-filter-value", "value"),
+                  State("data-preview-filter", "data"), prevent_initial_call=True)
+    def apply_preview_filter(apply, clear, dataset, column, operator, value, current):
+        if ctx.triggered_id == "clear-preview-filter" or not dataset:
+            return None, "", ""
+        if ctx.triggered_id == "dataset-store":
+            if not current:
+                return no_update, no_update, no_update
+            proposed = current
+        else:
+            if not column:
+                return no_update, "Choose a column to filter.", no_update
+            proposed = {"filter_column": column, "filter_operator": operator, "filter_value": value}
+        try:
+            preview(dataset, size=1, **proposed)
+        except ValueError as exc:
+            # Keep the last valid filter when a new draft is invalid. If the
+            # dataset changed, discard any saved filter that no longer works.
+            return (None if ctx.triggered_id == "dataset-store" else no_update), str(exc), no_update
+        name = next(c["name"] for c in dataset["columns"] if c["id"] == proposed["filter_column"])
+        label = FILTER_OPERATORS[proposed["filter_operator"]].lower()
+        suffix = "" if proposed["filter_operator"] in ("missing", "present") else f" {proposed['filter_value']}"
+        return proposed, f"Active filter: {name} · {label}{suffix}", no_update
+
     @app.callback(
-        Output("data-preview-table", "data"), Output("data-preview-table", "page_count"), Output("data-preview-count", "children"),
-        Input("dataset-store", "data"), Input("data-preview-table", "page_current"),
-        Input("data-preview-table", "sort_by"), Input("data-preview-search", "value"),
+        Output("data-preview-table", "data"), Output("data-preview-pagination", "max_value"),
+        Output("data-preview-count", "children"), Output("data-preview-empty", "children"),
+        Output("data-preview-table", "page_size"),
+        Input("dataset-store", "data"), Input("data-preview-pagination", "active_page"),
+        Input("data-preview-table", "sort_by"), Input("data-preview-filter", "data"),
+        Input("data-preview-page-size", "value"),
     )
-    def preview_dataset(dataset, page, sort, search):
-        # Discard sort keys removed by a schema edit.
+    def preview_dataset(dataset, page, sort, filters, size):
         names = {c["name"] for c in (dataset or {}).get("columns", [])}
         sort = [s for s in (sort or []) if s["column_id"] in names]
-        rows, pages, total = preview(dataset, page, search=search, sort=sort)
-        return rows, pages, f"{total:,} matching rows · 50 rows per page"
+        size = size if size in (10, 25, 50, 100) else 10
+        try:
+            rows, pages, total = preview(dataset, (page or 1) - 1, size, sort, **(filters or {}))
+        except ValueError as exc:
+            return [], 1, "0 rows", str(exc), size
+        start = min(max((page or 1) - 1, 0), pages - 1) * size + 1 if total else 0
+        end = start + len(rows) - 1 if rows else 0
+        count = f"Showing {start:,}–{end:,} of {total:,} rows"
+        original = len((dataset or {}).get("records", []))
+        if original != total:
+            count += f" (filtered from {original:,})"
+        empty = "" if rows else ("No rows match this filter." if dataset else "Upload a dataset to preview its rows.")
+        return rows, pages, count, empty, size
 
     @app.callback(Output("data-preview-table", "hidden_columns"),
                   Input("data-preview-visible", "value"), State("data-preview-table", "columns"))
     def visible_columns(visible, columns):
         return [c["id"] for c in (columns or []) if c["id"] not in (visible or [])]
 
-    @app.callback(Output("data-preview-table", "page_current"),
-                  Input("dataset-store", "data"), Input("data-preview-search", "value"), Input("data-preview-table", "sort_by"),
+    @app.callback(Output("data-preview-pagination", "active_page"),
+                  Input("dataset-store", "data"), Input("data-preview-filter", "data"),
+                  Input("data-preview-table", "sort_by"), Input("data-preview-page-size", "value"),
                   prevent_initial_call=True)
     def reset_preview_page(*_):
-        return 0
+        return 1
 
     @app.callback(Output("data-metadata-download", "data"), Input("export-data-metadata", "n_clicks"),
                   State("dataset-store", "data"), prevent_initial_call=True)
@@ -124,8 +186,7 @@ def register_data_callbacks(app, tree):
         return dcc.send_string(json.dumps({k: v for k, v in dataset.items() if k != "records"}, indent=2), "metadata.json")
 
     @app.callback(
-        Output("species-table", "data"), Output("species-table", "columns"),
-        Output("species-table", "selected_rows", allow_duplicate=True),
+        Output("dashboard-data", "data"),
         Output("selected-species", "data", allow_duplicate=True),
         Output("plot-instances", "data", allow_duplicate=True),
         Output("dataset-schema", "data"),
@@ -133,7 +194,7 @@ def register_data_callbacks(app, tree):
         Output("pie-options-store", "data", allow_duplicate=True),
         Output("basic-options-store", "data", allow_duplicate=True),
         Output("hierarchy-options-store", "data", allow_duplicate=True),
-        Input("dataset-store", "data"), State("species-table", "data"), State("selected-species", "data"),
+        Input("dataset-store", "data"), State("dashboard-data", "data"), State("selected-species", "data"),
         State("dataset-schema", "data"), State("plot-instances", "data"),
         State("scatter-options-store", "data"), State("pie-options-store", "data"),
         State("basic-options-store", "data"), State("hierarchy-options-store", "data"),
@@ -141,7 +202,7 @@ def register_data_callbacks(app, tree):
     )
     def synchronize_dataset(dataset, current_rows, selected, previous_schema=None, instances=None,
                             scatter=None, pie=None, basics=None, hierarchies=None):
-        rows, columns = dashboard_records(dataset)
+        rows, _ = dashboard_records(dataset)
         schema = (dataset or {}).get("columns", [])
         old_names = {c["id"]: c["name"] for c in (previous_schema or [])}
         renames = {old_names[c["id"]]: c["name"] for c in schema
@@ -157,5 +218,5 @@ def register_data_callbacks(app, tree):
             plots = [{"id": "plot_1", "type": None, "options": {}, "visible": True, "pinned": False}]
             stores = ({}, {}, {}, {})
         if rows == (current_rows or []):
-            return no_update, columns, no_update, no_update, plots, schema, *stores
-        return rows, columns, [], [], plots, schema, *stores
+            return no_update, no_update, plots, schema, *stores
+        return rows, [], plots, schema, *stores

@@ -85,17 +85,14 @@ def register_callbacks(app, df_table, df_scatter):
 
     @app.callback(
         Output("selected-species", "data"),
-        Output("species-table", "selected_rows"),
         Input("tree-graph", "clickData"),
         Input({"type": "managed-plot", "index": ALL}, "clickData"),
-        Input("species-table", "selected_rows"),
-        State("selected-species", "data"),
-        State("species-table", "data"),
+        State("dashboard-data", "data"),
         State({"type": "managed-plot", "index": ALL}, "figure"),
         prevent_initial_call=True,
     )
-    def synchronize_selection(tree_click, plot_clicks, selected_rows, current, table_data, plot_figures):
-        """Keep tree, plots and table selections in one shared state."""
+    def synchronize_selection(tree_click, plot_clicks, table_data, plot_figures):
+        """Keep tree and plot selections in one shared state."""
         trigger = ctx.triggered_id
 
         current_table = table_data or []
@@ -103,17 +100,6 @@ def register_callbacks(app, df_table, df_scatter):
             str(row.get("Species")) if row.get("Species") is not None else ""
             for row in current_table
         ]
-
-        if trigger == "species-table":
-            selected = [
-                species[index]
-                for index in (selected_rows or [])
-                if 0 <= index < len(species)
-            ]
-            selected = canonical_species(selected, species)
-            if selected == canonical_species(current, species):
-                return no_update, no_update
-            return selected, no_update
 
         if isinstance(trigger, dict) and trigger.get("type") == "managed-plot":
             # Dash wildcard inputs and states use the same ordering.
@@ -123,7 +109,7 @@ def register_callbacks(app, df_table, df_scatter):
             match = next((i for i, item in enumerate(graph_ids)
                           if item["id"].get("index") == clicked_id), None)
             if match is None or match >= len(plot_figures or []):
-                return no_update, no_update
+                return no_update
             point = ((plot_clicks or [])[match] or {}).get("points", [{}])[0]
             trace_list = ((plot_figures or [])[match] or {}).get("data", [])
             curve = point.get("curveNumber", 0)
@@ -148,31 +134,25 @@ def register_callbacks(app, df_table, df_scatter):
             point = (tree_click or {}).get("points", [{}])[0]
             node = point.get("customdata") or {}
             if not isinstance(node, dict):
-                return no_update, no_update
+                return no_update
             selected = canonical_species(
                 node.get("leaf_names") or [node.get("name")],
                 species,
             )
         else:
-            return no_update, no_update
+            return no_update
 
         if not selected:
-            return no_update, no_update
+            return no_update
 
-        selected_lookup = {name.casefold() for name in selected}
-        rows = [
-            index
-            for index, name in enumerate(species)
-            if name.casefold() in selected_lookup
-        ]
-        return selected, rows
+        return selected
 
     @app.callback(
         Output("plot-options-content", "children"),
         Output("scatter-options-store", "data"),
         Output("pie-options-store", "data"),
         Input("plot-type-selector", "value"),
-        Input("species-table", "data"),
+        Input("dashboard-data", "data"),
         Input("scatter-options-page", "data"),
         Input("pie-options-page", "data"),
         Input("basic-options-page", "data"),
@@ -432,7 +412,7 @@ def register_callbacks(app, df_table, df_scatter):
         State("selected-species", "data"),
         State("scatter-options-store", "data"),
         State("pie-options-store", "data"),
-        State("species-table", "data"),
+        State("dashboard-data", "data"),
         State("built-plot", "data"),
         State("plot-instances", "data"),
         State("current-plot-selector", "value"),
@@ -638,7 +618,7 @@ def register_callbacks(app, df_table, df_scatter):
         Output("main-plot-area", "children"),
         Input("plot-instances", "data"),
         Input("selected-species", "data"),
-        Input("species-table", "data"),
+        Input("dashboard-data", "data"),
     )
     def render_managed_plots(instances, selected_species, table_data):
         current_df, _, _, _ = scatter_columns(table_data)

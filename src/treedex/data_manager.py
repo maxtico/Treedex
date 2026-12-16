@@ -172,15 +172,52 @@ def dashboard_records(dataset):
     return data, [{"name": c, "id": c} for c in names]
 
 
-def preview(dataset, page=0, size=50, search="", sort=None):
-    """Only return the requested page to the preview component."""
+FILTER_OPERATORS = {
+    "contains": "Contains", "equals": "Equals", "gt": "Greater than", "lt": "Less than",
+    "missing": "Is missing", "present": "Is not missing",
+}
+
+
+def preview(dataset, page=0, size=50, sort=None, *, filter_column=None, filter_operator="contains", filter_value=None):
+    """Filter one explicit column, sort, then return only the requested page."""
     if not dataset:
-        return [], 0, 0
-    frame = pd.DataFrame(dataset["records"], columns=[c["name"] for c in dataset["columns"]])
-    if search:
-        mask = pd.Series(False, index=frame.index)
-        for col in frame:
-            mask |= frame[col].astype("string").str.contains(search, case=False, regex=False, na=False)
+        return [], 1, 0
+    frame = dataset_frame(dataset)
+    if filter_column:
+        col = next((c for c in dataset["columns"] if c["id"] == filter_column), None)
+        if col is None:
+            raise ValueError("The filtered column is no longer available. Clear the filter.")
+        series = frame[col["name"]]
+        if filter_operator not in FILTER_OPERATORS:
+            raise ValueError("Choose a supported filter condition.")
+        if filter_operator in ("missing", "present"):
+            mask = series.isna() if filter_operator == "missing" else series.notna()
+        elif filter_value is None or str(filter_value).strip() == "":
+            raise ValueError("Enter a filter value.")
+        elif filter_operator == "contains":
+            mask = series.astype("string").str.contains(str(filter_value), case=False, regex=False, na=False)
+        else:
+            if col["dtype"] in ("integer", "number"):
+                try:
+                    value = float(filter_value)
+                    if not math.isfinite(value):
+                        raise ValueError()
+                except (ValueError, TypeError) as exc:
+                    raise ValueError("Enter a numeric filter value.") from exc
+            elif col["dtype"] == "datetime":
+                try:
+                    value = pd.to_datetime(filter_value, errors="raise")
+                except (ValueError, TypeError) as exc:
+                    raise ValueError("Enter a valid date for this column.") from exc
+            else:
+                if filter_operator in ("gt", "lt"):
+                    raise ValueError("Greater/less than requires a numeric or date column.")
+                series = series.astype("string").str.casefold()
+                value = str(filter_value).casefold()
+            try:
+                mask = {"equals": series.eq, "gt": series.gt, "lt": series.lt}[filter_operator](value).fillna(False)
+            except TypeError as exc:
+                raise ValueError("The filter value is incompatible with this column's type or timezone.") from exc
         frame = frame[mask]
     if sort:
         frame = frame.sort_values([s["column_id"] for s in sort],

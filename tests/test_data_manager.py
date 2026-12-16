@@ -88,7 +88,7 @@ class DataManagerTests(unittest.TestCase):
         self.assertIn('2 / 3 rows matched', association(saved, ['a', 'b', 'd']))
         synced = self.callbacks['synchronize_dataset'](saved, self.dataset['records'], ['a'])
         self.assertEqual(synced[0], rows)
-        self.assertEqual(synced[2:4], ([], []))
+        self.assertEqual(synced[1], [])
         self.assertNotIn('X', self.callbacks['describe_dataset'](saved)[-1])
 
     def test_renaming_preserves_built_plot_and_draft_column_references(self):
@@ -99,17 +99,17 @@ class DataManagerTests(unittest.TestCase):
         synced = self.callbacks['synchronize_dataset'](
             saved, self.dataset['records'], [], self.dataset['columns'],
             [{'id': 'plot_1', 'type': 'scatter', 'options': options}], options, {}, {'bar': options}, {})
-        self.assertEqual(synced[4][0]['options']['x'], 'Mass')
-        self.assertEqual(synced[6]['hover_data'], ['Mass'])
-        self.assertEqual(synced[8]['bar']['y'], ['Mass'])
-        self.assertEqual(synced[6]['title'], 'X')
-        self.assertEqual(json.loads(synced[6]['labels']), {'Mass': 'Weight'})
+        self.assertEqual(synced[2][0]['options']['x'], 'Mass')
+        self.assertEqual(synced[4]['hover_data'], ['Mass'])
+        self.assertEqual(synced[6]['bar']['y'], ['Mass'])
+        self.assertEqual(synced[4]['title'], 'X')
+        self.assertEqual(json.loads(synced[4]['labels']), {'Mass': 'Weight'})
 
     def test_delete_clears_linked_state_and_does_not_restore_initial_data(self):
         deleted, message = self.edit('delete-dataset')
         self.assertIsNone(deleted)
-        rows, columns, selected_rows, selected, plots = self.callbacks['synchronize_dataset'](deleted, self.dataset['records'], ['a'])[:5]
-        self.assertEqual((rows, columns, selected_rows, selected), ([], [], [], []))
+        rows, selected, plots = self.callbacks['synchronize_dataset'](deleted, self.dataset['records'], ['a'])[:3]
+        self.assertEqual((rows, selected), ([], []))
         self.assertIsNone(plots[0]['type'])
         rendered = self.callbacks['render_managed_plots'](plots, [], [])
         self.assertIn('No dataset loaded', rendered.children)
@@ -133,8 +133,8 @@ class DataManagerTests(unittest.TestCase):
         renamed, _ = self.edit('rename-dataset', name='Measurements')
         self.assertEqual(renamed['name'], 'Measurements')
         result = self.callbacks['synchronize_dataset'](renamed, dashboard_records(renamed)[0], ['b'])
-        self.assertIs(result[2], no_update)
-        self.assertIs(result[3], no_update)
+        self.assertIs(result[0], no_update)
+        self.assertIs(result[1], no_update)
 
     def test_converted_data_builds_plots_and_selection_follows_renamed_tree_key(self):
         edits = deepcopy(self.dataset['columns'])
@@ -154,8 +154,9 @@ class DataManagerTests(unittest.TestCase):
         cards = self.callbacks['render_managed_plots'](instances, ['b'], rows)
         figure = cards[0].children[1].children.figure
         self.assertEqual(list(figure.data[0].x)[:2], [1, 2])
-        with patch('treedex.callbacks.ctx', SimpleNamespace(triggered_id='species-table')):
-            selected, _ = self.callbacks['synchronize_selection'](None, [], [1], [], rows, [])
+        with patch('treedex.callbacks.ctx', SimpleNamespace(triggered_id='tree-graph')):
+            selected = self.callbacks['synchronize_selection'](
+                {'points': [{'customdata': {'leaf_names': ['b']}}]}, [], rows, [])
         self.assertEqual(selected, ['b'])
 
     def test_json_serialization_preserves_precision_dates_and_nulls(self):
@@ -172,14 +173,63 @@ class DataManagerTests(unittest.TestCase):
         big = make_dataset(pd.DataFrame({'Species': [f's{i}' for i in range(20000)], 'X': range(20000),
                                         'Group': ['a', 'b'] * 10000}))
         start = perf_counter()
-        rows, pages, total = preview(big, 1, search='b', sort=[{'column_id': 'X', 'direction': 'desc'}])
+        rows, pages, total = preview(big, 1, filter_column='Group', filter_value='b', sort=[{'column_id': 'X', 'direction': 'desc'}])
         elapsed = perf_counter() - start
         self.assertEqual((len(rows), pages, total), (50, 200, 10000))
         self.assertEqual(rows[0]['X'], 19899)
         self.assertLess(len(json.dumps(rows)), 6000)
         self.assertLess(elapsed, 2.0)
-        self.assertEqual(preview(big, search='[')[2], 0)
+        self.assertEqual(preview(big, filter_column='Group', filter_value='[')[2], 0)
         print(f'\n20,000-row search/sort/page: {elapsed:.3f}s; page payload {len(json.dumps(rows)):,} bytes')
+
+    def test_preview_filters_only_selected_column_and_handles_missing_values(self):
+        rows, _, total = preview(self.dataset, filter_column='Group', filter_value='B', filter_operator='contains')
+        self.assertEqual(total, 1)
+        self.assertEqual(rows[0]['Species'], 'b')
+        self.assertEqual(preview(self.dataset, filter_column='Species', filter_value='blue')[2], 0)
+        self.assertEqual(preview(self.dataset, filter_column='X', filter_operator='missing')[0][0]['Species'], 'c')
+        self.assertEqual(preview(self.dataset, filter_column='X', filter_operator='present')[2], 2)
+        self.assertEqual(preview(self.dataset, filter_column='Group', filter_operator='equals', filter_value='RED')[2], 2)
+        edits = deepcopy(self.dataset['columns'])
+        edits[1].update(name='Mass', dtype='number')
+        saved = apply_columns(self.dataset, edits, None, 'Species')
+        self.assertEqual(preview(saved, filter_column='X', filter_operator='gt', filter_value='1')[0][0]['Species'], 'b')
+        self.assertEqual(preview(saved, filter_column='X', filter_operator='equals', filter_value='1.0')[2], 1)
+        for overrides in ({'filter_column': 'absent'}, {'filter_column': 'X', 'filter_value': ''},
+                          {'filter_column': 'Group', 'filter_operator': 'gt', 'filter_value': 'red'},
+                          {'filter_column': 'X', 'filter_operator': 'gt', 'filter_value': 'oops'}):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                preview(saved, **overrides)
+        dates = make_dataset(pd.DataFrame({'Date': pd.to_datetime(['2026-01-01', '2026-03-01'])}))
+        self.assertEqual(preview(dates, filter_column='Date', filter_operator='lt', filter_value='2026-02-01')[2], 1)
+
+    def test_preview_apply_clear_pagination_and_invalid_filter(self):
+        callback = self.callbacks['apply_preview_filter']
+        with patch('treedex.data_callbacks.ctx', SimpleNamespace(triggered_id='apply-preview-filter')):
+            saved, message, _ = callback(1, 0, self.dataset, 'Group', 'equals', 'red', None)
+            self.assertEqual(saved['filter_column'], 'Group')
+            self.assertIn('Active filter: Group', message)
+            rejected, error, _ = callback(1, 0, self.dataset, 'Group', 'gt', 'red', saved)
+            self.assertIs(rejected, no_update)
+            self.assertIn('numeric or date', error)
+        with patch('treedex.data_callbacks.ctx', SimpleNamespace(triggered_id='clear-preview-filter')):
+            cleared, _, value = callback(1, 1, self.dataset, 'Group', 'equals', 'red', saved)
+            self.assertIsNone(cleared)
+            self.assertEqual(value, '')
+        big = make_dataset(pd.DataFrame({'Species': [f's{i}' for i in range(125)], 'X': range(125)}))
+        rows, pages, count, empty, size = self.callbacks['preview_dataset'](big, 3, [], None, 50)
+        self.assertEqual((len(rows), pages, empty, size), (25, 3, '', 50))
+        self.assertIn('101–125 of 125', count)
+        filters = {'filter_column': 'X', 'filter_operator': 'gt', 'filter_value': '120'}
+        rows, pages, count, _, _ = self.callbacks['preview_dataset'](big, 1, [], filters, 10)
+        self.assertEqual(len(rows), 4)
+        self.assertIn('filtered from 125', count)
+        filters['filter_value'] = '1000'
+        self.assertEqual(self.callbacks['preview_dataset'](big, 1, [], filters, 10)[3], 'No rows match this filter.')
+        self.assertEqual(self.callbacks['reset_preview_page'](), 1)
+        options, operator = self.callbacks['preview_filter_conditions']('Group', self.dataset, 'gt')
+        self.assertNotIn('gt', [o['value'] for o in options])
+        self.assertEqual(operator, 'contains')
 
     def test_http_layout_and_dataset_mutation(self):
         client = self.app.server.test_client()

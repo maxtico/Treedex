@@ -91,8 +91,9 @@ children, while **Additional to children** values are added to child values.
 The numbered option pages provide colors, hover fields, titles, visible depth,
 and sizing. Settings and page positions are saved separately for each chart.
 Click **Build plot** to apply edits. Clicking a sector selects all species in
-that branch in the table and tree; tree and table selections highlight the
-corresponding sectors using the last built settings.
+that branch in the tree; tree selections highlight the corresponding sectors
+using the last built settings. Inspect the data table in
+**Data Manager → Data Preview**.
 
 ## Verify the installation
 
@@ -162,10 +163,13 @@ it and its metadata. Tables without a `Species` column can also be loaded.
 
 - **Overview** shows row and column counts, missing values and tree matches.
   Rename the dataset here, or delete it after confirming. Deletion clears the
-  linked table, plot instances and selections.
-- **Data Preview** searches all columns using literal, case-insensitive text,
-  supports sorting on multiple columns, and returns 50 rows per page. Choose
-  visible preview columns with the dropdown.
+  plot data, plot instances and selections.
+- **Data Preview** filters one selected column at a time. Choose a column,
+  condition and value, then **Apply filter**; **Clear** removes the active filter.
+  Text matching is literal and case-insensitive. Numeric/date columns also
+  support greater/less than; missing-value conditions need no value. Sort on
+  multiple columns and choose 10, 25, 50 or 100 rows per page. The visible-column
+  dropdown uses green removable labels; hiding a column does not remove its data.
 - **Metadata** shows inferred types, missing counts and distinct counts. Edit
   descriptions, roles, units and JSON value definitions, then **Save metadata**.
   **Export saved metadata** downloads a JSON document without the data rows.
@@ -176,9 +180,8 @@ it and its metadata. Tables without a `Species` column can also be loaded.
   preserve the previous dataset. Column roles are descriptive metadata; key
   dropdowns configure the actual identifiers.
 
-The tree key remains linked when its column is renamed. Plots and the linked
-species table expose that key as `Species`; rename an existing `Species`
-column before selecting a different key to avoid name conflicts. Built plots
+The tree key remains linked when its column is renamed. Plots expose that key
+as `Species`; rename an existing `Species` column before selecting a different key to avoid name conflicts. Built plots
 and saved plot drafts follow renamed columns. Existing plot normalizers
 reconcile settings after uploads and type conversions. Data changes clear
 selection; metadata edits and dataset renaming preserve it.
@@ -195,3 +198,26 @@ Run the Data Manager validation and 20,000-row preview check with:
 ```bash
 python -m unittest discover -s tests -p test_data_manager.py -v
 ```
+
+### Try Overview with matching tree data
+
+`examples/mammal_overview_demo.csv` contains invented measurements for 40 of
+42 species in `mammal_tree.nw`. All measurements and habitat assignments are
+synthetic demonstration data, not biological observations. `Gallus_gallus`
+and `Homo_sapiens` are deliberately omitted, and eight measurement cells are
+empty.
+
+```bash
+treedex --tree mammal_tree.nw --data examples/mammal_overview_demo.csv
+```
+
+Open **Data Manager → Overview**. Expected statistics:
+
+- **Rows:** 40; **Columns:** 8; **Missing values:** 8 (97.5% complete).
+- **Tree key:** Species.
+- **Rows matched:** 40 / 40 (100% of dataset rows).
+- **Tree leaves without data:** 2 / 42 (4.8% of tree leaf names).
+
+Alternatively, upload this CSV through **Data → Upload data** while using
+`mammal_tree.nw`. Omitting species reduces tree coverage; every row in this
+example still matches the tree.

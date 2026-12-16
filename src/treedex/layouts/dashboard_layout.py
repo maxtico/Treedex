@@ -1,14 +1,7 @@
-from dash import html, dash_table, dcc
+from dash import html
 from .data_manager import data_manager_layout
 
-"""
-Layout component for the main dashboard panel.
-
-This module defines the right-side layout of the application, which
-contains the species table and the main data visualizations (e.g.
-scatter plots). The content of this panel may become dynamic in the
-future (home screen, plot selector, etc.).
-"""
+"""Plot and Data Manager workspaces for the dashboard panel."""
 
 
 def create_home_panel():
@@ -28,7 +21,7 @@ def create_home_panel():
     )
 
 
-def dashboard_layout(df_table):
+def dashboard_layout():
     """Create the responsive dashboard panel layout."""
 
     return html.Div(
@@ -47,36 +40,6 @@ def dashboard_layout(df_table):
                     html.Button("+ Add plot", id="sidebar-add-plot", n_clicks=0, className="plots-sidebar-add"),
                 ], id="plots-sidebar", className="plots-sidebar is-closed"),
             ], id="plots-layout", className="plots-layout"),
-            dash_table.DataTable(
-                id="species-table",
-                columns=[{"name": col, "id": col} for col in df_table.columns],
-                data=df_table.to_dict("records"),
-                row_selectable="multi",
-                page_action="native",
-                page_size=50,
-                fixed_rows={"headers": True},
-                style_table={
-                    "height": "145px",
-                    "overflowY": "auto",
-                    "overflowX": "auto",
-                    "flexShrink": "0",
-                },
-                style_cell={
-                    "textAlign": "center",
-                    "minWidth": "140px",
-                    "width": "140px",
-                    "maxWidth": "220px",
-                    "height": "26px",
-                    "padding": "0px 8px",
-                    "whiteSpace": "nowrap",
-                    "overflow": "hidden",
-                    "textOverflow": "ellipsis",
-                },
-                style_header={
-                    "height": "36px",
-                    "fontWeight": "600",
-                },
-            ),
         ],
         className="dashboard-panel",
     )
