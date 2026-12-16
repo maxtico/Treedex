@@ -982,14 +982,19 @@
 .preview-dropdown .Select-menu-outer { z-index:20; border-color:var(--control-border); }
 .preview-dropdown .Select-option.is-focused, .preview-dropdown .VirtualizedSelectFocusedOption { background:var(--control-accent-soft); color:var(--control-accent-dark); }
 .preview-dropdown .Select-option.is-selected { color:var(--control-accent-dark); background:var(--control-surface); font-weight:600; }
-.preview-visible-columns .Select-multi-value-wrapper { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:7px; }
-.preview-visible-columns .Select-value { display:inline-flex; flex-direction:row; align-items:center; gap:6px; margin:0; padding:3px 4px 3px 10px; border:1px solid var(--control-accent); border-radius:7px; background:var(--control-accent); color:white; font-size:12px; line-height:22px; }
-.preview-visible-columns .Select-value:hover { background:var(--control-accent-dark); border-color:var(--control-accent-dark); }
-.preview-visible-columns .Select-value-label { order:1; padding:0; color:white; }
-.preview-visible-columns .Select-value-icon { order:2; display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; padding:0; border:0; border-radius:4px; background:transparent; color:white; font-size:15px; line-height:1; }
-.preview-visible-columns .Select-value-icon:hover { background:#ffffff33; color:white; }
-.preview-visible-columns .Select-input { margin:0; padding:0; }
-.preview-visible-columns .Select-placeholder { padding-left:10px; }
+/* Use the component ID so built-in dropdown styles cannot override the chips,
+   regardless of when Dash loads its styles. Keep filter-input rules separate. */
+#data-preview-visible .Select-multi-value-wrapper { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:7px; }
+#data-preview-visible .Select-value { display:inline-flex; flex-direction:row; align-items:center; gap:6px; margin:0; padding:3px 4px 3px 10px; border:1px solid var(--control-accent); border-radius:7px; background:var(--control-accent); color:white; font-size:12px; line-height:22px; }
+#data-preview-visible .Select-value:hover { background:var(--control-accent-dark); border-color:var(--control-accent-dark); }
+#data-preview-visible .Select-value-label { order:1; padding:0; color:white; }
+#data-preview-visible .Select-value-icon { order:2; display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; padding:0; border:0; border-radius:4px; background:transparent; color:white; font-size:15px; line-height:1; }
+#data-preview-visible .Select-value-icon:hover,
+#data-preview-visible .Select-value-icon:active,
+#data-preview-visible .Select-value-icon:focus { background:#ffffff33; color:white; }
+#data-preview-visible .Select-value-icon:focus-visible { outline:2px solid white; outline-offset:1px; }
+#data-preview-visible .Select-input { margin:0; padding:0; }
+#data-preview-visible .Select-placeholder { padding-left:10px; }
 #data-preview-table .dash-spreadsheet-container { border-top:1px solid var(--control-border); }
 #data-preview-table .column-header--sort { color:var(--control-muted); margin-left:8px; }
 #data-preview-table .dash-header .column-header-name { font-weight:700; }
