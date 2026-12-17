@@ -95,6 +95,19 @@ def register_data_callbacks(app, tree):
                 [{"label": c["name"], "value": c["name"]} for c in columns],
                 [c["name"] for c in columns if c["visible"]])
 
+    @app.callback(Output("columns-validation", "children"), Output("columns-validation", "className"),
+                  Input("validate-data-columns", "n_clicks"), State("dataset-store", "data"),
+                  State("data-columns-editor", "data"), State("data-primary-key", "value"), State("data-tree-key", "value"),
+                  prevent_initial_call=True)
+    def validate_column_changes(clicks, dataset, edits, primary, key):
+        if not clicks:
+            return no_update, no_update
+        try:
+            apply_columns(dataset, edits, primary, key)
+        except (ValueError, TypeError, KeyError, OverflowError) as exc:
+            return str(exc), "columns-validation is-invalid"
+        return "All column changes are valid. Click Apply column changes to save them.", "columns-validation is-valid"
+
     @app.callback(Output("metadata-column", "options"), Output("metadata-column", "value"),
                   Input("dataset-store", "data"), State("metadata-column", "value"))
     def metadata_column_choices(dataset, current):

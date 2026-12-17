@@ -74,6 +74,8 @@ def convert(series, dtype):
         def boolean(value):
             if pd.isna(value):
                 return pd.NA
+            if not isinstance(value, str) and value in (0, 1):
+                return bool(value)
             key = str(value).strip().lower()
             if key not in lookup:
                 raise ValueError("Booleans must be true, false, 1 or 0.")
@@ -130,13 +132,16 @@ def apply_columns(dataset, edits, primary_key, tree_key):
             raise ValueError("Choose an existing key column.")
     if primary_key:
         values = converted[primary_key]
-        if values.isna().any() or not values.is_unique:
-            raise ValueError("The primary identifier must be unique and contain no missing values.")
+        blank = values.astype("string").str.strip().eq("").fillna(False)
+        if values.isna().any() or blank.any() or not values.is_unique:
+            raise ValueError("The primary identifier must be unique and contain no missing or blank values.")
     species_column = next((c for c in columns if c["name"] == "Species"), None)
     if species_column and tree_key and species_column["id"] != tree_key:
         raise ValueError("Rename the existing Species column before assigning a different tree key; Species is reserved for the linked key in plots.")
-    if tree_key and converted[tree_key].isna().any():
-        raise ValueError("The tree key cannot contain missing values.")
+    if tree_key:
+        tree_values = converted[tree_key]
+        if tree_values.isna().any() or tree_values.astype("string").str.strip().eq("").fillna(False).any():
+            raise ValueError("The tree key cannot contain missing or blank values.")
     columns.sort(key=lambda c: c["position"])
     updated.update(columns=columns, primary_key=primary_key or None, tree_key=tree_key or None,
                    records=records(pd.DataFrame({c["name"]: converted[c["id"]] for c in columns})))

@@ -180,12 +180,18 @@ it and its metadata. Tables without a `Species` column can also be loaded.
   navigation and column renaming and do not change the dataset values.
   **Export saved metadata** downloads descriptions for every column as a JSON
   document without the data rows.
-- **Columns** supports renaming, explicit type conversion, ordering and default
-  preview visibility. Positions must be distinct positive integers. A primary
-  identifier must be unique and nonmissing; the tree key links rows to leaf
-  names (case-insensitive). Apply changes as one transaction; invalid changes
-  preserve the previous dataset. Column roles are descriptive metadata; key
-  dropdowns configure the actual identifiers.
+- **Columns** supports renaming, explicit type conversion, role assignment,
+  ordering and default preview visibility. Edit names and order in the table;
+  use dropdowns for type, role and visibility. Positions must be distinct
+  positive integers. Roles are shared with Metadata and describe variables;
+  the separate Primary identifier and Tree key selectors configure actual keys.
+  A primary identifier must be unique, nonmissing and nonblank. The tree key
+  must be nonmissing and nonblank and links rows to leaf names (case-insensitive,
+  with partial matches allowed). **Validate changes** checks the proposed schema
+  without saving. **Apply column changes** validates again and applies one
+  transaction; invalid changes preserve the previous dataset. Hidden columns
+  remain available to plots and filters. Boolean conversion accepts true/false
+  and numeric 0/1.
 
 The tree key remains linked when its column is renamed. Plots expose that key
 as `Species`; rename an existing `Species` column before selecting a different key to avoid name conflicts. Built plots

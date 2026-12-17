@@ -1,25 +1,11 @@
 """Persistent workspace for inspecting and documenting the active dataset."""
-from dash import dash_table, dcc, html
-from ..data_manager import TYPES
+from dash import dcc, html
 from .data_preview import data_preview_layout
 from .metadata import metadata_layout
-
-
-def editor(component_id, columns, dropdown=None):
-    return dash_table.DataTable(
-        id=component_id, columns=columns, data=[], editable=True,
-        hidden_columns=["id"], dropdown=dropdown or {},
-        page_size=20, style_table={"overflowX": "auto"},
-        style_cell={"textAlign": "left", "minWidth": "120px", "maxWidth": "300px",
-                    "whiteSpace": "normal", "padding": "10px"},
-        style_header={"fontWeight": "600"},
-    )
+from .columns import columns_layout
 
 
 def data_manager_layout():
-    def column(name, label, editable=True, presentation="input", **kwargs):
-        return {"id": name, "name": label, "editable": editable, "presentation": presentation, **kwargs}
-
     return html.Section([
         html.Div([html.H2("Data Manager"), html.Button("Back to plots", id="close-data-manager")],
                  className="data-manager-heading"),
@@ -63,19 +49,5 @@ def data_manager_layout():
         ], id="data-manager-overview", className="data-manager-tab data-overview"),
         data_preview_layout(),
         metadata_layout(),
-        html.Div([
-            html.P("Edit names, types and positions, then apply together. Invalid conversions leave the dataset unchanged. Visibility controls the preview."),
-            html.P("The configured tree key is exposed as Species in plots and the linked species table."),
-            editor("data-columns-editor", [column("id", "ID", False), column("name", "Name"),
-                column("dtype", "Type", presentation="dropdown"), column("position", "Position", type="numeric"),
-                column("visible", "Visible", presentation="dropdown")], {
-                    "dtype": {"options": [{"label": t, "value": t} for t in TYPES]},
-                    "visible": {"options": [{"label": "Yes", "value": True}, {"label": "No", "value": False}]},
-                }),
-            html.Label("Primary identifier (unique, nonmissing)", htmlFor="data-primary-key"),
-            dcc.Dropdown(id="data-primary-key", placeholder="None"),
-            html.Label("Tree key (matches tree leaf names)", htmlFor="data-tree-key"),
-            dcc.Dropdown(id="data-tree-key", placeholder="None"),
-            html.Button("Apply column changes", id="apply-data-columns"),
-        ], id="data-manager-columns", className="data-manager-tab", style={"display": "none"}),
+        columns_layout(),
     ], id="data-manager-workspace", className="data-manager", style={"display": "none"})

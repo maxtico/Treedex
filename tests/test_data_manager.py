@@ -85,6 +85,57 @@ class DataManagerTests(unittest.TestCase):
         with self.assertRaises((ValueError, TypeError)):
             dataset_frame(fractional)
 
+    def test_columns_validate_and_apply_names_types_roles_order_visibility_and_keys(self):
+        original = deepcopy(self.dataset)
+        edits = deepcopy(self.dataset['columns'])
+        edits[0].update(name='Taxon', position=3)
+        edits[1].update(name='Mass', dtype='integer', role='measure', position=1, visible=False)
+        edits[2].update(role='category', position=2)
+        message, css = self.callbacks['validate_column_changes'](1, self.dataset, edits, 'Species', 'Species')
+        self.assertIn('valid', message)
+        self.assertEqual(css, 'columns-validation is-valid')
+        self.assertEqual(self.dataset, original)
+        saved, message = self.edit('apply-data-columns', columns=edits, primary='Species', key='Species')
+        self.assertEqual(message, 'Changes saved.')
+        self.assertEqual([c['name'] for c in saved['columns']], ['Mass', 'Group', 'Taxon'])
+        self.assertEqual([c['role'] for c in saved['columns']], ['measure', 'category', 'tree-key'])
+        self.assertEqual(saved['records'][0]['Mass'], 1)
+        self.assertEqual((saved['primary_key'], saved['tree_key']), ('Species', 'Species'))
+        self.assertNotIn('Mass', self.callbacks['describe_dataset'](saved)[-1])
+        self.assertEqual(self.callbacks['show_metadata_column'](saved, 'X')[4], 'measure')
+        projected, _ = dashboard_records(saved)
+        self.assertEqual(projected[0]['Species'], 'a')
+        edits[1]['dtype'] = 'boolean'
+        message, css = self.callbacks['validate_column_changes'](1, self.dataset, edits, None, 'Species')
+        self.assertEqual(css, 'columns-validation is-invalid')
+        self.assertIn('Mass', message)
+        rejected, _ = self.edit('apply-data-columns', columns=edits)
+        self.assertIs(rejected, no_update)
+        self.assertEqual(self.dataset, original)
+
+    def test_column_conversions_and_identifier_validation(self):
+        frame = pd.DataFrame({'Species': ['a', 'b', 'c'], 'Flag': [1.0, 0.0, None],
+                              'Date': ['2026-01-01', '2026-02-01', None], 'Code': ['01', '1', '2']})
+        dataset = make_dataset(frame)
+        edits = deepcopy(dataset['columns'])
+        edits[1]['dtype'] = 'boolean'
+        edits[2]['dtype'] = 'datetime'
+        saved = apply_columns(dataset, edits, 'Species', 'Species')
+        self.assertEqual([row['Flag'] for row in saved['records']], [True, False, None])
+        self.assertEqual(str(dataset_frame(saved)['Date'].dtype), 'datetime64[ns]')
+        edits[3]['dtype'] = 'integer'
+        with self.assertRaisesRegex(ValueError, 'unique'):
+            apply_columns(dataset, edits, 'Code', 'Species')
+        for key in ('primary', 'tree'):
+            blank = make_dataset(pd.DataFrame({'Species': ['a', ' ']}))
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'blank'):
+                apply_columns(blank, blank['columns'], 'Species' if key == 'primary' else None,
+                              'Species' if key == 'tree' else None)
+        invalid = deepcopy(edits)
+        invalid[0]['role'] = 'unsupported'
+        with self.assertRaisesRegex(ValueError, 'role'):
+            apply_columns(dataset, invalid, None, 'Species')
+
     def test_tree_key_rename_order_visibility_and_dashboard_sync(self):
         edits = deepcopy(self.dataset['columns'])
         edits[0].update(name='Taxon', position=3)
