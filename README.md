@@ -162,6 +162,8 @@ version manages one active dataset: uploading CSV, TSV or UTF-8 TXT replaces
 it and its metadata. Tables without a `Species` column can also be loaded.
 
 - **Overview** shows row and column counts, missing values and tree matches.
+  Counters and percentage rings animate for one second when opening Overview;
+  reduced-motion preferences show the final values immediately.
   Rename the dataset here, or delete it after confirming. Deletion clears the
   plot data, plot instances and selections.
 - **Data Preview** filters one selected column at a time. Choose a column,

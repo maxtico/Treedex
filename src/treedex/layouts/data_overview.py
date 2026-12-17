@@ -3,11 +3,14 @@ from dash import html
 
 
 def stat_card(label, value, detail, accent, *, progress=None, text=False):
+    counter = str(value).replace(",", "")
+    counter_attributes = {"data-counter-target": counter, "aria-label": str(value)} if not text and counter.isdigit() else {}
     value_node = html.Strong(str(value), className="overview-stat__value" + (" overview-stat__value--text" if text else ""),
-                             title=str(value) if text else None)
+                             title=str(value) if text else None, **counter_attributes)
     if progress is not None:
         visual = html.Div(html.Div(value_node, className="overview-stat__ring-center"),
-                          className="overview-stat__ring", style={"--stat-progress": f"{progress:.2f}%"})
+                          className="overview-stat__ring", style={"--stat-progress": f"{progress:.2f}%"},
+                          **{"data-progress-target": f"{progress:.2f}"})
     else:
         visual = html.Div(value_node, className="overview-stat__number")
     return html.Div([
