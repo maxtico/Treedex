@@ -849,7 +849,6 @@
 
 /* Overview: a compact activity dashboard with six independent metrics. */
 .data-manager { container-type:inline-size; }
-.data-overview { background:var(--control-surface); border-radius:12px; margin-top:18px; padding:22px; }
 .overview-heading { margin-bottom:18px; }
 .overview-eyebrow { color:#6b7981; font-size:10px; font-weight:750; letter-spacing:.14em; }
 .data-overview h3 { margin:5px 0 0; font-size:23px; font-weight:650; color:#20313a; overflow-wrap:anywhere; }
@@ -880,7 +879,6 @@
 .data-overview .overview-settings .data-manager-danger { background:transparent; border-color:transparent; }
 .data-overview .overview-settings .data-manager-danger:hover { background:#fbeef1; }
 @container (max-width:600px) {
-  .data-overview { padding:16px; }
   .overview-stats { gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .overview-stat { padding:14px 10px; }
 }
@@ -960,7 +958,7 @@
 }
 
 /* Dataset preview: striped read-only table and column-specific controls. */
-.data-preview, .metadata-workspace { margin-top:18px; padding:0; border:1px solid var(--control-border); border-top:7px solid var(--control-accent); border-radius:10px; background:var(--control-bg); }
+.data-preview, .metadata-workspace, .data-overview { margin-top:18px; padding:0; border:1px solid var(--control-border); border-top:7px solid var(--control-accent); border-radius:10px; background:var(--control-bg); }
 .preview-toolbar { padding:18px 20px 20px; }
 .preview-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 12px; margin-bottom:18px; }
 .data-manager .preview-heading h3 { margin:0; font-size:17px; font-weight:650; color:var(--control-text); }
@@ -1039,7 +1037,7 @@
 }
 
 /* Metadata is a data dictionary: document one variable at a time. */
-.metadata-workspace { padding:18px 20px 20px; }
+.metadata-workspace, .data-overview { padding:18px 20px 20px; }
 .metadata-workspace .metadata-intro p { font-size:13px; margin:0 0 14px; color:var(--control-muted); line-height:1.6; }
 .metadata-example { padding:12px 14px; border-left:3px solid var(--control-accent); border-radius:0 7px 7px 0; background:var(--control-accent-soft); color:var(--control-accent-dark); font-size:12px; line-height:1.6; }
 .metadata-column-picker { margin:20px 0 16px; max-width:440px; }
@@ -1075,7 +1073,7 @@
 .metadata-export strong { font-size:12px; color:var(--control-text); }
 .data-manager .metadata-export p { font-size:11px; color:var(--control-muted); line-height:1.6; margin:5px 0 0; }
 @container (max-width:620px) {
-  .metadata-workspace { padding:16px; }
+  .metadata-workspace, .data-overview { padding:16px; }
   .metadata-editor { grid-template-columns:minmax(0,1fr); }
   .metadata-context { padding:16px; }
   .metadata-facts { display:flex; flex-wrap:wrap; gap:14px; }

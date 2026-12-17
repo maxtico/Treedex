@@ -34,6 +34,10 @@ def data_manager_layout():
         ]),
         html.Div([
             html.Div([
+                html.H3("Overview"),
+                html.Span("Dataset summary and tree association"),
+            ], className="preview-heading"),
+            html.Div([
                 html.Span("ACTIVE DATASET", className="overview-eyebrow"),
                 html.H3(id="data-manager-name"),
             ], className="overview-heading"),
