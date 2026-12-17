@@ -1037,3 +1037,51 @@
   outline:none;
   box-shadow:none;
 }
+
+/* Metadata is a data dictionary: document one variable at a time. */
+.metadata-workspace { margin-top:18px; padding:22px; background:var(--control-surface); border-radius:12px; }
+.metadata-intro h3 { margin:5px 0 8px; color:var(--control-text); font-size:22px; font-weight:650; }
+.metadata-workspace .metadata-intro p { font-size:13px; margin:0 0 14px; color:var(--control-muted); line-height:1.6; }
+.metadata-example { padding:12px 14px; border-left:3px solid var(--control-accent); border-radius:0 7px 7px 0; background:var(--control-accent-soft); color:var(--control-accent-dark); font-size:12px; line-height:1.6; }
+.metadata-column-picker { margin:20px 0 16px; max-width:440px; }
+.data-manager .metadata-column-picker label, .data-manager .metadata-form label { margin:0 0 7px; color:var(--control-text); font-size:12px; font-weight:650; }
+#metadata-column .Select-control, #metadata-role .Select-control { min-height:36px; border:1px solid var(--control-border); border-radius:8px; background:var(--control-bg); }
+#metadata-column:focus-within .Select-control, #metadata-role:focus-within .Select-control { border-color:var(--control-accent); box-shadow:0 0 0 3px var(--control-focus); }
+#metadata-column .Select-menu-outer, #metadata-role .Select-menu-outer { border-color:var(--control-border); z-index:20; }
+#metadata-column .VirtualizedSelectFocusedOption, #metadata-role .VirtualizedSelectFocusedOption { background:var(--control-accent-soft); color:var(--control-accent-dark); }
+#metadata-column .Select-input > input { height:auto; line-height:20px; padding:7px 0; border:0; border-radius:0; outline:none; box-shadow:none; }
+.metadata-editor { display:grid; grid-template-columns:minmax(160px, .7fr) minmax(0, 2fr); gap:18px; }
+.metadata-context, .metadata-form { min-width:0; padding:20px; border:1px solid var(--control-border); border-radius:10px; background:var(--control-bg); }
+.metadata-context h4 { margin:6px 0 18px; font-size:18px; color:var(--control-accent-dark); overflow-wrap:anywhere; }
+.metadata-facts { margin:0; }
+.metadata-facts > div { padding:10px 0; border-top:1px solid var(--control-border); }
+.metadata-facts dt { font-weight:500; color:var(--control-muted); font-size:11px; }
+.metadata-facts dd { margin:3px 0 0; font-size:15px; font-weight:600; color:var(--control-text); }
+.metadata-samples { margin-top:18px; font-size:11px; color:var(--control-muted); }
+.data-manager .metadata-samples p { margin:7px 0 0; overflow-wrap:anywhere; line-height:1.7; font-size:12px; color:var(--control-text); }
+.data-manager .metadata-context .metadata-hint { margin:20px 0 0; font-size:11px; color:var(--control-muted); line-height:1.7; }
+.data-manager .metadata-form .metadata-field-help { font-size:11px; color:var(--control-muted); line-height:1.6; margin:0 0 9px; }
+.metadata-form textarea, .metadata-form input { width:100%; padding:10px 12px; border:1px solid var(--control-border); border-radius:8px; font-size:13px; color:var(--control-text); background:var(--control-bg); }
+.metadata-form textarea { resize:vertical; line-height:1.6; min-height:85px; }
+.metadata-form textarea:focus-visible { outline:2px solid var(--control-focus); border-color:var(--control-accent); }
+.metadata-field-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0 10px; }
+.metadata-field-row > div { min-width:0; }
+.metadata-field-row input { height:36px; padding:7px 10px; }
+.metadata-save-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:16px; }
+.metadata-save-row > span { flex:1 1 180px; font-size:11px; line-height:1.6; color:var(--control-muted); }
+.metadata-workspace .upload-data-button { margin:0; }
+.metadata-workspace .upload-data-button:disabled { opacity:.5; cursor:not-allowed; }
+.metadata-export { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; margin-top:20px; padding-top:18px; border-top:1px solid var(--control-border); }
+.metadata-export > div { flex:1 1 260px; }
+.metadata-export strong { font-size:12px; color:var(--control-text); }
+.data-manager .metadata-export p { font-size:11px; color:var(--control-muted); line-height:1.6; margin:5px 0 0; }
+@container (max-width:620px) {
+  .metadata-workspace { padding:16px; }
+  .metadata-editor { grid-template-columns:minmax(0,1fr); }
+  .metadata-context { padding:16px; }
+  .metadata-facts { display:flex; flex-wrap:wrap; gap:14px; }
+  .metadata-facts > div { flex:1; min-width:80px; }
+}
+@container (max-width:360px) {
+  .metadata-field-row { grid-template-columns:minmax(0,1fr); }
+}

@@ -1,7 +1,8 @@
 """Persistent workspace for inspecting and documenting the active dataset."""
 from dash import dash_table, dcc, html
-from ..data_manager import TYPES, ROLES
+from ..data_manager import TYPES
 from .data_preview import data_preview_layout
+from .metadata import metadata_layout
 
 
 def editor(component_id, columns, dropdown=None):
@@ -57,17 +58,7 @@ def data_manager_layout():
             ], className="overview-settings"),
         ], id="data-manager-overview", className="data-manager-tab data-overview"),
         data_preview_layout(),
-        html.Div([
-            html.P('Describe variables and encode value definitions as JSON, e.g. {"0": "Absent", "1": "Present"}.'),
-            editor("data-metadata-editor", [
-                column("id", "ID", False), column("name", "Column", False), column("dtype", "Inferred / declared type", False),
-                column("missing", "Missing", False, type="numeric"), column("unique", "Distinct", False, type="numeric"),
-                column("description", "Description"), column("role", "Role", presentation="dropdown"),
-                column("units", "Units"), column("values", "Value definitions (JSON)"),
-            ], {"role": {"options": [{"label": r, "value": r} for r in ROLES]}}),
-            html.Button("Save metadata", id="save-data-metadata"),
-            html.Button("Export saved metadata", id="export-data-metadata"), dcc.Download(id="data-metadata-download"),
-        ], id="data-manager-metadata", className="data-manager-tab", style={"display": "none"}),
+        metadata_layout(),
         html.Div([
             html.P("Edit names, types and positions, then apply together. Invalid conversions leave the dataset unchanged. Visibility controls the preview."),
             html.P("The configured tree key is exposed as Species in plots and the linked species table."),

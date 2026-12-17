@@ -170,9 +170,14 @@ it and its metadata. Tables without a `Species` column can also be loaded.
   support greater/less than; missing-value conditions need no value. Sort on
   multiple columns and choose 10, 25, 50 or 100 rows per page. The visible-column
   dropdown uses green removable labels; hiding a column does not remove its data.
-- **Metadata** shows inferred types, missing counts and distinct counts. Edit
-  descriptions, roles, units and JSON value definitions, then **Save metadata**.
-  **Export saved metadata** downloads a JSON document without the data rows.
+- **Metadata** is a data dictionary. Select a column, describe what it records,
+  add optional units and a variable-kind label, then **Save column description**.
+  Codes can be documented as one `value = meaning` per line (e.g. `0 = Absent`),
+  without editing JSON. Column facts and sample values provide context; they are
+  read-only. Save before selecting another column. Saved descriptions survive
+  navigation and column renaming and do not change the dataset values.
+  **Export saved metadata** downloads descriptions for every column as a JSON
+  document without the data rows.
 - **Columns** supports renaming, explicit type conversion, ordering and default
   preview visibility. Positions must be distinct positive integers. A primary
   identifier must be unique and nonmissing; the tree key links rows to leaf

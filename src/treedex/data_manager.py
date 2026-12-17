@@ -158,6 +158,28 @@ def apply_metadata(dataset, edits):
     return updated
 
 
+def document_column(dataset, column_id, description, role, units, definitions):
+    """Store a readable per-column form in the existing metadata export format."""
+    if not any(c["id"] == column_id for c in dataset["columns"]):
+        raise ValueError("Choose a column to document.")
+    values = {}
+    for number, line in enumerate((definitions or "").splitlines(), 1):
+        if not line.strip():
+            continue
+        key, separator, meaning = line.partition("=")
+        key, meaning = key.strip(), meaning.strip()
+        if not separator or not key or not meaning:
+            raise ValueError(f"Value meanings, line {number}: use value = meaning, e.g. 0 = Absent.")
+        if key in values:
+            raise ValueError(f"Value meanings: '{key}' appears more than once.")
+        values[key] = meaning
+    edits = deepcopy(dataset["columns"])
+    selected = next(c for c in edits if c["id"] == column_id)
+    selected.update(description=(description or "").strip(), role=role, units=(units or "").strip(),
+                    values=json.dumps(values, ensure_ascii=False))
+    return apply_metadata(dataset, edits)
+
+
 def dashboard_records(dataset):
     """Project the configured tree key into the legacy dashboard Species field."""
     if not dataset:

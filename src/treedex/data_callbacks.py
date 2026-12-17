@@ -1,8 +1,8 @@
 """Dash wiring for the active dataset; all mutations use one store writer."""
 import json
 from .layouts.data_overview import overview_cards
-from dash import Input, Output, State, ctx, dcc, no_update
-from .data_manager import (apply_columns, apply_metadata, association, dashboard_records,
+from dash import Input, Output, State, ctx, dcc, html, no_update
+from .data_manager import (apply_columns, association, dashboard_records, document_column,
                            dataset_frame, parse_upload, preview, remap_plot_options, FILTER_OPERATORS)
 
 
@@ -33,10 +33,11 @@ def register_data_callbacks(app, tree):
         Input("delete-dataset", "submit_n_clicks"), Input("save-data-metadata", "n_clicks"),
         Input("apply-data-columns", "n_clicks"),
         State("upload-data", "filename", allow_optional=True), State("dataset-store", "data"), State("dataset-name-input", "value"),
-        State("data-metadata-editor", "data"), State("data-columns-editor", "data"),
-        State("data-primary-key", "value"), State("data-tree-key", "value"), prevent_initial_call=True,
+        State("data-columns-editor", "data"), State("data-primary-key", "value"), State("data-tree-key", "value"),
+        State("metadata-column", "value"), State("metadata-description", "value"), State("metadata-role", "value"),
+        State("metadata-units", "value"), State("metadata-value-meanings", "value"), prevent_initial_call=True,
     )
-    def edit_dataset(contents, rename, delete, metadata, columns, filename, dataset, name, metadata_rows, column_rows, primary, key):
+    def edit_dataset(contents, rename, delete, metadata, columns, filename, dataset, name, column_rows, primary, key, metadata_column, description, role, units, definitions):
         trigger = ctx.triggered_id
         try:
             if trigger == "upload-data":
@@ -54,7 +55,9 @@ def register_data_callbacks(app, tree):
                     raise ValueError("Enter a dataset name.")
                 updated = {**dataset, "name": name.strip()}
             elif trigger == "save-data-metadata":
-                updated = apply_metadata(dataset, metadata_rows)
+                updated = document_column(dataset, metadata_column, description, role, units, definitions)
+                col_name = next(c["name"] for c in dataset["columns"] if c["id"] == metadata_column)
+                return updated, f"Description saved for {col_name}."
             elif trigger == "apply-data-columns":
                 updated = apply_columns(dataset, column_rows, primary, key)
             else:
@@ -72,7 +75,7 @@ def register_data_callbacks(app, tree):
     @app.callback(
         Output("data-manager-empty", "style"), Output("data-manager-name", "children"),
         Output("data-manager-summary", "children"), Output("data-manager-association", "children"),
-        Output("dataset-name-input", "value"), Output("data-metadata-editor", "data"),
+        Output("dataset-name-input", "value"),
         Output("data-columns-editor", "data"), Output("data-primary-key", "options"),
         Output("data-primary-key", "value"), Output("data-tree-key", "options"), Output("data-tree-key", "value"),
         Output("data-preview-table", "columns"), Output("data-preview-visible", "options"),
@@ -81,18 +84,41 @@ def register_data_callbacks(app, tree):
     )
     def describe_dataset(dataset):
         if not dataset:
-            return {}, "No dataset", "", association(None, leaves), "", [], [], [], None, [], None, [], [], []
+            return {}, "No dataset", "", association(None, leaves), "", [], [], None, [], None, [], [], []
         frame = dataset_frame(dataset)
         columns = dataset["columns"]
-        metadata = [{**c, "missing": int(frame[c['name']].isna().sum()),
-                     "unique": int(frame[c['name']].nunique())} for c in columns]
         choices = [{"label": c["name"], "value": c["id"]} for c in columns]
         table_cols = [{"name": c["name"], "id": c["name"]} for c in columns]
         summary, tree_stats = overview_cards(dataset, frame, leaves, tree_loaded=tree is not None)
         return ({"display": "none"}, dataset["name"], summary, tree_stats, dataset["name"],
-                metadata, columns, choices, dataset["primary_key"], choices, dataset["tree_key"], table_cols,
+                columns, choices, dataset["primary_key"], choices, dataset["tree_key"], table_cols,
                 [{"label": c["name"], "value": c["name"]} for c in columns],
                 [c["name"] for c in columns if c["visible"]])
+
+    @app.callback(Output("metadata-column", "options"), Output("metadata-column", "value"),
+                  Input("dataset-store", "data"), State("metadata-column", "value"))
+    def metadata_column_choices(dataset, current):
+        options = [{"label": c["name"], "value": c["id"]} for c in (dataset or {}).get("columns", [])]
+        return options, current if current in {o["value"] for o in options} else (options[0]["value"] if options else None)
+
+    @app.callback(Output("metadata-column-name", "children"), Output("metadata-column-facts", "children"),
+                  Output("metadata-column-examples", "children"), Output("metadata-description", "value"),
+                  Output("metadata-role", "value"), Output("metadata-units", "value"),
+                  Output("metadata-value-meanings", "value"), Output("save-data-metadata", "disabled"),
+                  Input("dataset-store", "data"), Input("metadata-column", "value"))
+    def show_metadata_column(dataset, column_id):
+        col = next((c for c in (dataset or {}).get("columns", []) if c["id"] == column_id), None)
+        if col is None:
+            return "No column selected", [], "Choose a column after uploading a dataset.", "", "variable", "", "", True
+        series = dataset_frame(dataset)[col["name"]]
+        facts = []
+        for label, value in (("Data type", col["dtype"].title()), ("Missing values", f"{series.isna().sum():,}"),
+                             ("Distinct values", f"{series.nunique():,}")):
+            facts.append(html.Div([html.Dt(label), html.Dd(value)]))
+        examples = " · ".join(str(v) for v in series.dropna().drop_duplicates().head(3)) or "No nonmissing values"
+        definitions = json.loads(col.get("values") or "{}")
+        meanings = "\n".join(f"{key} = {value}" for key, value in definitions.items())
+        return col["name"], facts, examples, col["description"], col["role"], col["units"], meanings, False
 
     @app.callback(Output("data-filter-column", "options"), Output("data-filter-column", "value"),
                   Input("dataset-store", "data"), State("data-filter-column", "value"))

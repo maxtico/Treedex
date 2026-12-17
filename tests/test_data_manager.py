@@ -33,26 +33,36 @@ class DataManagerTests(unittest.TestCase):
             return self.callbacks['edit_dataset'](
                 kwargs.get('contents'), 1, 1, 1, 1, kwargs.get('filename'),
                 self.dataset if dataset is None else dataset, kwargs.get('name'),
-                kwargs.get('metadata', self.dataset['columns']), kwargs.get('columns', self.dataset['columns']),
-                kwargs.get('primary'), kwargs.get('key', 'Species'))
+                kwargs.get('columns', self.dataset['columns']), kwargs.get('primary'), kwargs.get('key', 'Species'),
+                kwargs.get('metadata_column', 'X'), kwargs.get('description', ''), kwargs.get('role', 'variable'),
+                kwargs.get('units', ''), kwargs.get('definitions', ''))
 
     def test_metadata_saved_exported_and_preserved_through_navigation(self):
-        edits = deepcopy(self.dataset['columns'])
-        edits[1].update(description='Body size', units='kg', role='measure', values='{"1": "Small"}')
-        saved, _ = self.edit('save-data-metadata', metadata=edits)
+        saved, message = self.edit('save-data-metadata', description='Body size', units='kg', role='measure', definitions='1 = Small')
+        self.assertIn('Description saved for X', message)
         self.callbacks['switch_data_tab']('preview')
         self.callbacks['switch_data_tab']('metadata')
-        restored = self.callbacks['describe_dataset'](saved)[5]
-        self.assertEqual(restored[1]['description'], 'Body size')
-        self.assertEqual(restored[1]['units'], 'kg')
+        restored = self.callbacks['show_metadata_column'](saved, 'X')
+        self.assertEqual(restored[3], 'Body size')
+        self.assertEqual(restored[5], 'kg')
+        self.assertEqual(restored[6], '1 = Small')
+        self.assertFalse(restored[-1])
+        self.assertEqual(self.callbacks['show_metadata_column'](saved, 'Group')[3], '')
         exported = self.callbacks['export_metadata'](1, saved)
-        self.assertEqual(json.loads(exported['content'])['columns'][1]['values'], '{"1": "Small"}')
+        self.assertEqual(json.loads(json.loads(exported['content'])['columns'][1]['values']), {'1': 'Small'})
         self.assertNotIn('records', json.loads(exported['content']))
         self.assertEqual(self.dataset['columns'][1]['description'], '')
-        edits[1]['values'] = '[1]'
-        result, message = self.edit('save-data-metadata', metadata=edits)
-        self.assertIs(result, no_update)
-        self.assertIn('JSON object', message)
+        self.assertEqual(saved['records'], self.dataset['records'])
+        for definitions in ('missing separator', '0 = Absent\n0 = Present', '1 = '):
+            with self.subTest(definitions=definitions):
+                result, message = self.edit('save-data-metadata', definitions=definitions)
+                self.assertIs(result, no_update)
+                self.assertIn('Value meanings', message)
+        self.assertTrue(self.callbacks['show_metadata_column'](None, None)[-1])
+        renamed = deepcopy(saved)
+        renamed['columns'][1]['name'] = 'Body mass'
+        self.assertEqual(self.callbacks['metadata_column_choices'](renamed, 'X')[1], 'X')
+        self.assertEqual(self.callbacks['show_metadata_column'](renamed, 'X')[3], 'Body size')
 
     def test_atomic_conversion_duplicate_names_and_identifiers(self):
         edits = deepcopy(self.dataset['columns'])
@@ -241,7 +251,9 @@ class DataManagerTests(unittest.TestCase):
                   'delete-dataset.submit_n_clicks': None, 'save-data-metadata.n_clicks': None,
                   'apply-data-columns.n_clicks': None, 'upload-data.filename': None,
                   'dataset-store.data': self.dataset, 'dataset-name-input.value': 'Renamed via HTTP',
-                  'data-metadata-editor.data': self.dataset['columns'], 'data-columns-editor.data': self.dataset['columns'],
+                  'data-columns-editor.data': self.dataset['columns'], 'metadata-column.value': 'X',
+                  'metadata-description.value': '', 'metadata-role.value': 'variable',
+                  'metadata-units.value': '', 'metadata-value-meanings.value': '',
                   'data-primary-key.value': None, 'data-tree-key.value': 'Species'}
         def entry(item):
             return {'id': item['id'], 'property': item['property'], 'value': values[item['id'] + '.' + item['property']]}
