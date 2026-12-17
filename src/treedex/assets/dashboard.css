@@ -960,7 +960,7 @@
 }
 
 /* Dataset preview: striped read-only table and column-specific controls. */
-.data-preview { margin-top:18px; padding:0; border:1px solid var(--control-border); border-top:7px solid var(--control-accent); border-radius:10px; background:var(--control-bg); }
+.data-preview, .metadata-workspace { margin-top:18px; padding:0; border:1px solid var(--control-border); border-top:7px solid var(--control-accent); border-radius:10px; background:var(--control-bg); }
 .preview-toolbar { padding:18px 20px 20px; }
 .preview-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 12px; margin-bottom:18px; }
 .data-manager .preview-heading h3 { margin:0; font-size:17px; font-weight:650; color:var(--control-text); }
@@ -1039,8 +1039,7 @@
 }
 
 /* Metadata is a data dictionary: document one variable at a time. */
-.metadata-workspace { margin-top:18px; padding:22px; background:var(--control-surface); border-radius:12px; }
-.metadata-intro h3 { margin:5px 0 8px; color:var(--control-text); font-size:22px; font-weight:650; }
+.metadata-workspace { padding:18px 20px 20px; }
 .metadata-workspace .metadata-intro p { font-size:13px; margin:0 0 14px; color:var(--control-muted); line-height:1.6; }
 .metadata-example { padding:12px 14px; border-left:3px solid var(--control-accent); border-radius:0 7px 7px 0; background:var(--control-accent-soft); color:var(--control-accent-dark); font-size:12px; line-height:1.6; }
 .metadata-column-picker { margin:20px 0 16px; max-width:440px; }

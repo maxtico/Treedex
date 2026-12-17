@@ -10,8 +10,10 @@ ROLE_LABELS = {
 def metadata_layout():
     return html.Div([
         html.Div([
-            html.Span("DATA DICTIONARY", className="overview-eyebrow"),
-            html.H3("What do your columns mean?"),
+            html.Div([
+                html.H3("Metadata"),
+                html.Span("Document the meaning of your columns"),
+            ], className="preview-heading"),
             html.P("Describe the meaning of your variables so you and others can interpret the dataset later."),
             html.Div([
                 html.Strong("For example"),
