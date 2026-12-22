@@ -299,6 +299,56 @@ class DataManagerTests(unittest.TestCase):
         self.assertIs(callbacks['highlight_missing_tree_leaves'](1, unlinked), no_update)
         self.assertTrue(overview_cards(unlinked, frame, ['a', 'b', 'c'])[1][-1].children[-1].children[-1].disabled)
 
+    def test_matched_rows_show_hide_highlights_unique_associated_tree_leaves(self):
+        from ete4 import PhyloTree
+        from treedex.app import create_app
+        from treedex.data_manager import matched_tree_leaves
+        from treedex.layouts.data_overview import overview_cards
+        frame = pd.DataFrame({'Species': ['A', 'a', 'b', 'unknown'], 'X': [1, 2, 3, 4]})
+        tree = PhyloTree('(a:1,b:1,c:1,d:1):0;')
+        app = create_app(frame, tree)
+        callbacks = {v['callback'].__wrapped__.__name__: v['callback'].__wrapped__
+                     for v in app.callback_map.values() if 'callback' in v}
+        dataset = make_dataset(frame)
+        self.assertEqual(matched_tree_leaves(dataset, ['a', 'A', 'b', 'c', 'd']), ['a', 'b'])
+        card = overview_cards(dataset, frame, ['a', 'b', 'c', 'd'])[1][1]
+        button = card.children[-1].children[-1]
+        self.assertEqual(button.id, 'highlight-matched-tree-leaves')
+        self.assertEqual(button.children, 'Show')
+        self.assertIn('with data', button.title)
+        self.assertIs(callbacks['highlight_matched_tree_leaves'](0, dataset), no_update)
+        selected = callbacks['highlight_matched_tree_leaves'](1, dataset, ['c', 'd'])
+        self.assertEqual(selected, ['a', 'b'])
+        hide = callbacks['render_matched_tree_button'](selected, dataset)
+        self.assertEqual(hide[0], 'Hide')
+        self.assertEqual(hide[5]['--control-accent'], '#347fc4')
+        self.assertEqual(callbacks['render_missing_tree_button'](selected, dataset)[0], 'Show')
+        for shape in ('rectangular', 'circular'):
+            figure = callbacks['render_tree_shape']({'shape': shape}, selected)[0]
+            highlighted = []
+            for trace in figure.data:
+                nodes = getattr(trace, 'customdata', None)
+                if not nodes or 'markers' not in (getattr(trace, 'mode', '') or ''):
+                    continue
+                highlighted += [node['name'] for node, color in zip(nodes, trace.marker.color)
+                                if isinstance(node, dict) and color == '#b3004b']
+            self.assertEqual(highlighted, ['a', 'b'])
+        hidden = callbacks['highlight_matched_tree_leaves'](2, dataset, selected)
+        self.assertEqual(hidden, [])
+        self.assertEqual(callbacks['render_matched_tree_button'](hidden, dataset)[0], 'Show')
+        self.assertEqual(callbacks['render_matched_tree_button'](hidden, dataset)[5], {})
+        self.assertEqual(callbacks['highlight_matched_tree_leaves'](2, dataset, ['A', 'b', 'c']), ['c'])
+        refreshed = callbacks['describe_dataset'](dataset, selected)[3][1].children[-1].children[-1]
+        self.assertEqual(refreshed.children, 'Hide')
+        self.assertEqual(refreshed.style['--control-accent'], '#347fc4')
+        edits = deepcopy(dataset['columns'])
+        edits[0]['name'] = 'Taxon'
+        renamed = apply_columns(dataset, edits, None, 'Species')
+        self.assertEqual(callbacks['highlight_matched_tree_leaves'](1, renamed), ['a', 'b'])
+        unlinked = apply_columns(dataset, dataset['columns'], None, None)
+        self.assertEqual(matched_tree_leaves(unlinked, ['a', 'b']), [])
+        self.assertIs(callbacks['highlight_matched_tree_leaves'](1, unlinked), no_update)
+
     def test_preview_search_sort_and_20000_rows(self):
         big = make_dataset(pd.DataFrame({'Species': [f's{i}' for i in range(20000)], 'X': range(20000),
                                         'Group': ['a', 'b'] * 10000}))

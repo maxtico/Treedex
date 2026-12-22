@@ -255,8 +255,8 @@ def preview(dataset, page=0, size=50, sort=None, *, filter_column=None, filter_o
     return records(frame.iloc[start:start + size]), pages, total
 
 
-def missing_tree_leaves(dataset, leaves):
-    """Return unmatched leaf names in tree order, preserving their original case."""
+def tree_leaves_by_coverage(dataset, leaves, with_data):
+    """Return unique leaf names in tree order for one side of the data association."""
     if not dataset:
         return []
     key = next((c["name"] for c in dataset["columns"] if c["id"] == dataset.get("tree_key")), None)
@@ -264,17 +264,25 @@ def missing_tree_leaves(dataset, leaves):
         return []
     represented = {str(row[key]).casefold() for row in dataset["records"] if row.get(key) is not None}
     seen = set()
-    missing = []
+    result = []
     for name in leaves:
         normalized = str(name).casefold()
-        if normalized not in represented and normalized not in seen:
-            missing.append(name)
+        if (normalized in represented) == with_data and normalized not in seen:
+            result.append(name)
             seen.add(normalized)
-    return missing
+    return result
 
 
-def missing_leaves_selected(missing, selected):
-    """Whether every missing leaf currently has the shared selection highlight."""
+def missing_tree_leaves(dataset, leaves):
+    return tree_leaves_by_coverage(dataset, leaves, with_data=False)
+
+
+def matched_tree_leaves(dataset, leaves):
+    return tree_leaves_by_coverage(dataset, leaves, with_data=True)
+
+
+def tree_leaves_selected(missing, selected):
+    """Whether every target leaf currently has the shared selection highlight."""
     chosen = {str(name).casefold() for name in (selected or [])}
     return bool(missing) and {str(name).casefold() for name in missing}.issubset(chosen)
 

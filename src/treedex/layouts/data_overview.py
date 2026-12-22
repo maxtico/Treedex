@@ -1,13 +1,14 @@
 """Overview statistic cards, inspired by compact activity dashboards."""
 from dash import html
-from ..data_manager import missing_tree_leaves, missing_leaves_selected
+from ..data_manager import missing_tree_leaves, matched_tree_leaves, tree_leaves_selected
 
 
-def missing_leaf_button_state(active, available=True):
+def tree_leaf_button_state(active, available=True, with_data=False):
+    group = "tree leaves with data" if with_data else "tree leaves without data"
     return {
         "children": "Hide" if active else "Show",
         "className": "upload-data-button overview-stat__show" + (" overview-stat__show--active" if active else ""),
-        "title": ("Hide highlights for tree leaves without data" if active else "Highlight tree leaves without data")
+        "title": (f"Hide highlights for {group}" if active else f"Highlight {group}")
                  if available else "Load a dataset and configure its tree key first",
         "style": {
             "--control-accent": "#347fc4",
@@ -15,7 +16,7 @@ def missing_leaf_button_state(active, available=True):
             "--control-focus": "rgba(52,127,196,.3)",
         } if active else {},
         "aria-pressed": str(active).lower(),
-        "aria-label": "Hide highlights for tree leaves without data" if active else "Highlight tree leaves without data in the tree",
+        "aria-label": f"Hide highlights for {group}" if active else f"Highlight {group} in the tree",
     }
 
 
@@ -36,7 +37,7 @@ def stat_card(label, value, detail, accent, *, progress=None, text=False, button
         detail_node = html.Div([
             html.Span(detail),
             html.Button(id=button_id, type="button", n_clicks=0, disabled=disabled,
-                        **missing_leaf_button_state(button_active, not disabled)),
+                        **tree_leaf_button_state(button_active, not disabled, with_data=button_id == "highlight-matched-tree-leaves")),
         ], className="overview-stat__detail overview-stat__detail--action")
     return html.Div([body(label, className="overview-stat__label"), visual, detail_node],
                     className=f"overview-stat overview-stat--{accent}")
@@ -69,10 +70,11 @@ def overview_cards(dataset, frame, leaves, tree_loaded=True, selected_species=No
                   "pine", text=True),
         stat_card("Rows matched", f"{matched:,}" if available else "—",
                   f"{row_percent:.1f}% of {rows:,} dataset rows" if row_percent is not None else ("No dataset rows" if available else hint),
-                  "forest", progress=row_percent),
+                  "forest", progress=row_percent, button_id="highlight-matched-tree-leaves", disabled=not available,
+                  button_active=available and tree_leaves_selected(matched_tree_leaves(dataset, leaves), selected_species)),
         stat_card("Tree leaves without data", f"{uncovered:,}" if available else "—",
                   f"{uncovered_percent:.1f}% of {len(leaf_names):,} unique leaf names" if uncovered_percent is not None else ("No named tree leaves" if available else hint),
                   "moss", progress=uncovered_percent, button_id="highlight-missing-tree-leaves", disabled=not available,
-                  button_active=available and missing_leaves_selected(unmatched, selected_species)),
+                  button_active=available and tree_leaves_selected(unmatched, selected_species)),
     ]
     return summary, association

@@ -166,7 +166,9 @@ it and its metadata. Tables without a `Species` column can also be loaded.
   reduced-motion preferences show the final values immediately. Click **Show** beside the
   **Tree leaves without data** percentage to highlight those species in the tree.
   The button turns blue and reads **Hide** while those leaves are highlighted;
-  clicking it removes their highlights.
+  clicking it removes their highlights. **Rows matched** has the same control
+  for the tree leaves represented in the dataset. Multiple rows for one species
+  count separately in the statistic but highlight that species only once.
   Rename the dataset here, or delete it after confirming. Deletion clears the
   plot data, plot instances and selections.
 - **Data Preview** filters one selected column at a time. Choose a column,

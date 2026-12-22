@@ -1,9 +1,9 @@
 """Dash wiring for the active dataset; all mutations use one store writer."""
 import json
-from .layouts.data_overview import overview_cards, missing_leaf_button_state
+from .layouts.data_overview import overview_cards, tree_leaf_button_state
 from dash import Input, Output, State, ctx, dcc, html, no_update
 from .data_manager import (apply_columns, association, dashboard_records, document_column,
-                           dataset_frame, parse_upload, preview, remap_plot_options, FILTER_OPERATORS, missing_tree_leaves, missing_leaves_selected)
+                           dataset_frame, parse_upload, preview, remap_plot_options, FILTER_OPERATORS, missing_tree_leaves, matched_tree_leaves, tree_leaves_selected)
 
 
 def register_data_callbacks(app, tree):
@@ -20,17 +20,33 @@ def register_data_callbacks(app, tree):
         opened = ctx.triggered_id == "open-data-manager"
         return ({}, {"display": "none"}) if opened else ({"display": "none"}, {})
 
+    def toggle_tree_group(clicks, dataset, selected, with_data):
+        if not clicks or tree is None or not dataset or not dataset.get("tree_key"):
+            return no_update
+        group = (matched_tree_leaves if with_data else missing_tree_leaves)(dataset, leaves)
+        if tree_leaves_selected(group, selected):
+            lookup = {str(name).casefold() for name in group}
+            return [name for name in (selected or []) if str(name).casefold() not in lookup]
+        return group
+
+    def tree_group_button(selected, dataset, with_data):
+        available = tree is not None and bool(dataset and dataset.get("tree_key"))
+        group = (matched_tree_leaves if with_data else missing_tree_leaves)(dataset, leaves)
+        active = available and tree_leaves_selected(group, selected)
+        state = tree_leaf_button_state(active, available, with_data)
+        return tuple(state[key] for key in ("children", "className", "title", "aria-pressed", "aria-label", "style"))
+
     @app.callback(Output("selected-species", "data", allow_duplicate=True),
                   Input("highlight-missing-tree-leaves", "n_clicks", allow_optional=True),
                   State("dataset-store", "data"), State("selected-species", "data"), prevent_initial_call=True)
     def highlight_missing_tree_leaves(clicks, dataset, selected=None):
-        if not clicks or tree is None or not dataset or not dataset.get("tree_key"):
-            return no_update
-        missing = missing_tree_leaves(dataset, leaves)
-        if missing_leaves_selected(missing, selected):
-            lookup = {str(name).casefold() for name in missing}
-            return [name for name in (selected or []) if str(name).casefold() not in lookup]
-        return missing
+        return toggle_tree_group(clicks, dataset, selected, with_data=False)
+
+    @app.callback(Output("selected-species", "data", allow_duplicate=True),
+                  Input("highlight-matched-tree-leaves", "n_clicks", allow_optional=True),
+                  State("dataset-store", "data"), State("selected-species", "data"), prevent_initial_call=True)
+    def highlight_matched_tree_leaves(clicks, dataset, selected=None):
+        return toggle_tree_group(clicks, dataset, selected, with_data=True)
 
     @app.callback(Output("highlight-missing-tree-leaves", "children"),
                   Output("highlight-missing-tree-leaves", "className"),
@@ -40,10 +56,17 @@ def register_data_callbacks(app, tree):
                   Output("highlight-missing-tree-leaves", "style"),
                   Input("selected-species", "data"), State("dataset-store", "data"), prevent_initial_call=True)
     def render_missing_tree_button(selected, dataset):
-        available = tree is not None and bool(dataset and dataset.get("tree_key"))
-        active = available and missing_leaves_selected(missing_tree_leaves(dataset, leaves), selected)
-        state = missing_leaf_button_state(active, available)
-        return tuple(state[key] for key in ("children", "className", "title", "aria-pressed", "aria-label", "style"))
+        return tree_group_button(selected, dataset, with_data=False)
+
+    @app.callback(Output("highlight-matched-tree-leaves", "children"),
+                  Output("highlight-matched-tree-leaves", "className"),
+                  Output("highlight-matched-tree-leaves", "title"),
+                  Output("highlight-matched-tree-leaves", "aria-pressed"),
+                  Output("highlight-matched-tree-leaves", "aria-label"),
+                  Output("highlight-matched-tree-leaves", "style"),
+                  Input("selected-species", "data"), State("dataset-store", "data"), prevent_initial_call=True)
+    def render_matched_tree_button(selected, dataset):
+        return tree_group_button(selected, dataset, with_data=True)
 
     @app.callback(
         *[Output(f"data-manager-{tab}", "style") for tab in ("overview", "preview", "metadata", "columns")],
