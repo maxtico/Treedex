@@ -255,6 +255,30 @@ def preview(dataset, page=0, size=50, sort=None, *, filter_column=None, filter_o
     return records(frame.iloc[start:start + size]), pages, total
 
 
+def missing_tree_leaves(dataset, leaves):
+    """Return unmatched leaf names in tree order, preserving their original case."""
+    if not dataset:
+        return []
+    key = next((c["name"] for c in dataset["columns"] if c["id"] == dataset.get("tree_key")), None)
+    if not key:
+        return []
+    represented = {str(row[key]).casefold() for row in dataset["records"] if row.get(key) is not None}
+    seen = set()
+    missing = []
+    for name in leaves:
+        normalized = str(name).casefold()
+        if normalized not in represented and normalized not in seen:
+            missing.append(name)
+            seen.add(normalized)
+    return missing
+
+
+def missing_leaves_selected(missing, selected):
+    """Whether every missing leaf currently has the shared selection highlight."""
+    chosen = {str(name).casefold() for name in (selected or [])}
+    return bool(missing) and {str(name).casefold() for name in missing}.issubset(chosen)
+
+
 def association(dataset, leaves):
     if not dataset:
         return "No dataset loaded."

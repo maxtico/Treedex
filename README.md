@@ -163,7 +163,10 @@ it and its metadata. Tables without a `Species` column can also be loaded.
 
 - **Overview** shows row and column counts, missing values and tree matches.
   Counters and percentage rings animate for one second when opening Overview;
-  reduced-motion preferences show the final values immediately.
+  reduced-motion preferences show the final values immediately. Click **Show** beside the
+  **Tree leaves without data** percentage to highlight those species in the tree.
+  The button turns blue and reads **Hide** while those leaves are highlighted;
+  clicking it removes their highlights.
   Rename the dataset here, or delete it after confirming. Deletion clears the
   plot data, plot instances and selections.
 - **Data Preview** filters one selected column at a time. Choose a column,

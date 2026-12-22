@@ -7,7 +7,7 @@ from .columns import columns_layout
 
 def data_manager_layout():
     return html.Section([
-        html.Div([html.H2("Data Manager"), html.Button("Back to plots", id="close-data-manager")],
+        html.Div([html.H2("Data Manager"), html.Button("Back to plots", id="close-data-manager", className="upload-data-button")],
                  className="data-manager-heading"),
         html.P("Inspect and document the active dataset. Uploading a file replaces it."),
         html.Div(id="data-manager-empty", children="No dataset loaded. Use Data → Upload data to get started."),

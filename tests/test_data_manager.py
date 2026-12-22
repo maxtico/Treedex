@@ -230,6 +230,75 @@ class DataManagerTests(unittest.TestCase):
         self.assertEqual(dataset_frame(dataset).Date[0], frame.Date[0])
         json.dumps(dataset, allow_nan=False)
 
+    def test_missing_tree_card_selects_unrepresented_species_in_both_shapes(self):
+        from ete4 import PhyloTree
+        from treedex.app import create_app
+        from treedex.layouts.data_overview import overview_cards
+        from treedex.data_manager import missing_tree_leaves
+        frame = pd.DataFrame({'Species': ['A', 'b'], 'X': [1, 2]})
+        tree = PhyloTree('(a:1,b:1,c:1):0;')
+        app = create_app(frame, tree)
+        callbacks = {v['callback'].__wrapped__.__name__: v['callback'].__wrapped__
+                     for v in app.callback_map.values() if 'callback' in v}
+        dataset = make_dataset(frame)
+        card = overview_cards(dataset, frame, ['a', 'b', 'c'])[1][-1]
+        self.assertEqual(card.to_plotly_json()['type'], 'Div')
+        button = card.children[-1].children[-1]
+        self.assertEqual(button.to_plotly_json()['type'], 'Button')
+        self.assertEqual(button.id, 'highlight-missing-tree-leaves')
+        self.assertEqual(button.children, 'Show')
+        self.assertFalse(button.disabled)
+        self.assertIs(callbacks['highlight_missing_tree_leaves'](0, dataset), no_update)
+        selected = callbacks['highlight_missing_tree_leaves'](1, dataset)
+        self.assertEqual(selected, ['c'])
+        for shape in ('rectangular', 'circular'):
+            figure = callbacks['render_tree_shape']({'shape': shape}, selected)[0]
+            highlighted = []
+            for trace in figure.data:
+                nodes = getattr(trace, 'customdata', None)
+                if not nodes or 'markers' not in (getattr(trace, 'mode', '') or ''):
+                    continue
+                for node, color in zip(nodes, trace.marker.color):
+                    if isinstance(node, dict) and color == '#b3004b':
+                        highlighted.append(node['name'])
+            self.assertEqual(highlighted, ['c'])
+        hide_state = callbacks['render_missing_tree_button'](selected, dataset)
+        self.assertEqual(hide_state[0], 'Hide')
+        self.assertIn('overview-stat__show--active', hide_state[1])
+        self.assertEqual(hide_state[3], 'true')
+        self.assertEqual(hide_state[5]['--control-accent'], '#347fc4')
+        self.assertEqual(hide_state[5]['--control-accent-dark'], '#2564a3')
+        hidden = callbacks['highlight_missing_tree_leaves'](2, dataset, selected)
+        self.assertEqual(hidden, [])
+        show_state = callbacks['render_missing_tree_button'](hidden, dataset)
+        self.assertEqual(show_state[0], 'Show')
+        self.assertNotIn('overview-stat__show--active', show_state[1])
+        self.assertEqual(show_state[3], 'false')
+        self.assertEqual(show_state[5], {})
+        for shape in ('rectangular', 'circular'):
+            figure = callbacks['render_tree_shape']({'shape': shape}, hidden)[0]
+            for trace in figure.data:
+                if 'markers' in (getattr(trace, 'mode', '') or ''):
+                    self.assertNotIn('#b3004b', trace.marker.color or [])
+        self.assertEqual(callbacks['highlight_missing_tree_leaves'](3, dataset, hidden), ['c'])
+        self.assertEqual(callbacks['highlight_missing_tree_leaves'](2, dataset, ['a', 'C']), ['a'])
+        # Refreshing the cards must preserve Hide when those leaves remain selected.
+        refreshed = callbacks['describe_dataset'](dataset, selected)[3][-1].children[-1].children[-1]
+        self.assertEqual(refreshed.children, 'Hide')
+        self.assertEqual(refreshed.style['--control-accent'], '#347fc4')
+        self.assertIn('overview-stat__show--active', refreshed.className)
+        self.assertEqual(callbacks['render_missing_tree_button'](['a'], dataset)[0], 'Show')
+        edits = deepcopy(dataset['columns'])
+        edits[0]['name'] = 'Taxon'
+        renamed = apply_columns(dataset, edits, None, 'Species')
+        self.assertEqual(callbacks['highlight_missing_tree_leaves'](1, renamed), ['c'])
+        self.assertEqual(missing_tree_leaves(dataset, ['c', 'C', 'b']), ['c'])
+        complete = make_dataset(pd.DataFrame({'Species': ['a', 'b', 'c']}))
+        self.assertEqual(callbacks['highlight_missing_tree_leaves'](1, complete), [])
+        unlinked = apply_columns(dataset, dataset['columns'], None, None)
+        self.assertIs(callbacks['highlight_missing_tree_leaves'](1, unlinked), no_update)
+        self.assertTrue(overview_cards(unlinked, frame, ['a', 'b', 'c'])[1][-1].children[-1].children[-1].disabled)
+
     def test_preview_search_sort_and_20000_rows(self):
         big = make_dataset(pd.DataFrame({'Species': [f's{i}' for i in range(20000)], 'X': range(20000),
                                         'Group': ['a', 'b'] * 10000}))

@@ -1116,3 +1116,22 @@
 @container (max-width:620px) {
   .columns-keys { grid-template-columns:minmax(0,1fr); }
 }
+
+
+/* Compact action beside the missing-data percentage. */
+.overview-stat__detail--action { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; }
+.data-manager .overview-stat__show {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  height:14px;
+  padding:0 3px;
+  margin:0;
+  border-radius:6px;
+  font-size:11px;
+  line-height:1;
+}
+.data-manager .overview-stat__show:disabled { opacity:.5; cursor:default; }
+
+/* Show/Hide sets the shared button palette locally through its state. */

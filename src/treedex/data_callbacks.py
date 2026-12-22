@@ -1,9 +1,9 @@
 """Dash wiring for the active dataset; all mutations use one store writer."""
 import json
-from .layouts.data_overview import overview_cards
+from .layouts.data_overview import overview_cards, missing_leaf_button_state
 from dash import Input, Output, State, ctx, dcc, html, no_update
 from .data_manager import (apply_columns, association, dashboard_records, document_column,
-                           dataset_frame, parse_upload, preview, remap_plot_options, FILTER_OPERATORS)
+                           dataset_frame, parse_upload, preview, remap_plot_options, FILTER_OPERATORS, missing_tree_leaves, missing_leaves_selected)
 
 
 def register_data_callbacks(app, tree):
@@ -19,6 +19,31 @@ def register_data_callbacks(app, tree):
             return no_update, no_update
         opened = ctx.triggered_id == "open-data-manager"
         return ({}, {"display": "none"}) if opened else ({"display": "none"}, {})
+
+    @app.callback(Output("selected-species", "data", allow_duplicate=True),
+                  Input("highlight-missing-tree-leaves", "n_clicks", allow_optional=True),
+                  State("dataset-store", "data"), State("selected-species", "data"), prevent_initial_call=True)
+    def highlight_missing_tree_leaves(clicks, dataset, selected=None):
+        if not clicks or tree is None or not dataset or not dataset.get("tree_key"):
+            return no_update
+        missing = missing_tree_leaves(dataset, leaves)
+        if missing_leaves_selected(missing, selected):
+            lookup = {str(name).casefold() for name in missing}
+            return [name for name in (selected or []) if str(name).casefold() not in lookup]
+        return missing
+
+    @app.callback(Output("highlight-missing-tree-leaves", "children"),
+                  Output("highlight-missing-tree-leaves", "className"),
+                  Output("highlight-missing-tree-leaves", "title"),
+                  Output("highlight-missing-tree-leaves", "aria-pressed"),
+                  Output("highlight-missing-tree-leaves", "aria-label"),
+                  Output("highlight-missing-tree-leaves", "style"),
+                  Input("selected-species", "data"), State("dataset-store", "data"), prevent_initial_call=True)
+    def render_missing_tree_button(selected, dataset):
+        available = tree is not None and bool(dataset and dataset.get("tree_key"))
+        active = available and missing_leaves_selected(missing_tree_leaves(dataset, leaves), selected)
+        state = missing_leaf_button_state(active, available)
+        return tuple(state[key] for key in ("children", "className", "title", "aria-pressed", "aria-label", "style"))
 
     @app.callback(
         *[Output(f"data-manager-{tab}", "style") for tab in ("overview", "preview", "metadata", "columns")],
@@ -80,16 +105,16 @@ def register_data_callbacks(app, tree):
         Output("data-primary-key", "value"), Output("data-tree-key", "options"), Output("data-tree-key", "value"),
         Output("data-preview-table", "columns"), Output("data-preview-visible", "options"),
         Output("data-preview-visible", "value"),
-        Input("dataset-store", "data"),
+        Input("dataset-store", "data"), State("selected-species", "data"),
     )
-    def describe_dataset(dataset):
+    def describe_dataset(dataset, selected=None):
         if not dataset:
             return {}, "No dataset", "", association(None, leaves), "", [], [], None, [], None, [], [], []
         frame = dataset_frame(dataset)
         columns = dataset["columns"]
         choices = [{"label": c["name"], "value": c["id"]} for c in columns]
         table_cols = [{"name": c["name"], "id": c["name"]} for c in columns]
-        summary, tree_stats = overview_cards(dataset, frame, leaves, tree_loaded=tree is not None)
+        summary, tree_stats = overview_cards(dataset, frame, leaves, tree_loaded=tree is not None, selected_species=selected)
         return ({"display": "none"}, dataset["name"], summary, tree_stats, dataset["name"],
                 columns, choices, dataset["primary_key"], choices, dataset["tree_key"], table_cols,
                 [{"label": c["name"], "value": c["name"]} for c in columns],
